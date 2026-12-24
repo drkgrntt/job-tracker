@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+
+# Dumps, exports and attachments can hold real personal data.
+*.dump
+*.zip
+*.pdf
+tmp/
+receipts/
+*_templ.go
+main
+
+# Server details and open risks. This repo is public.
+docs/PRIVATE.md

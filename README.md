@@ -1,0 +1,27 @@
+# job-tracker
+
+A small job-search tracker. Each person has their own login and their own data. See `docs/`.
+
+## Run it locally
+
+Needs Go 1.26, Docker and `templ` (`go install github.com/a-h/templ/cmd/templ@v0.3.977`).
+
+```
+cp .env.example .env          # then set DB_PASSWORD and TIMEZONE
+make docker-run               # local Postgres on port 5434
+go run ./cmd/createuser -email you@example.com   # once per person; refuses an email that already exists
+# go run ./cmd/createuser -email you@example.com -reset   # new password for an existing account (signs them out, revokes their tokens)
+make run                      # http://localhost:8092
+```
+
+## Use it from an MCP client
+
+Make a token on the Tokens page (tick "Allow changes" to write), then for Claude Code:
+
+```
+claude mcp add --transport http jobs http://localhost:8092/mcp --header "Authorization: Bearer YOUR_TOKEN"
+```
+
+Any client that speaks remote MCP with a bearer header works. Cloud-hosted clients can't reach `localhost`.
+
+`make all` builds and tests. Tests start their own Postgres containers.

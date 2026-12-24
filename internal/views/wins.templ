@@ -1,0 +1,159 @@
+package views
+
+import (
+	"strings"
+
+	"job-tracker/internal/field"
+	"job-tracker/internal/wins"
+)
+
+type WinForm struct{ PastJobID, Title, Story, Skills string }
+
+type PastJobForm struct{ Employer, Title, StartedOn, EndedOn, Pros, Cons, Notes string }
+
+type WinsPage struct {
+	List   []wins.Win
+	Skills []wins.SkillCount
+	Query  string
+	Skill  string
+	More   bool
+}
+
+templ Wins(p WinsPage) {
+	@Layout("Wins", "/wins") {
+		@PageHeader("Wins") {
+			<a class="button" href="/wins/new">New win</a>
+		}
+		<p class="muted">
+			for _, s := range p.Skills {
+				<a href={ templ.SafeURL("/wins?skill=" + s.Skill) }>{ s.Skill }</a>
+				{ " " }
+			}
+		</p>
+		<form class="search" method="get" action="/wins" role="search">
+			<input type="search" name="q" value={ p.Query } aria-label="Search" placeholder="Search"/>
+			<input type="text" name="skill" value={ p.Skill } aria-label="Skill" placeholder="Skill tag"/>
+			<button type="submit" class="button-quiet">Search</button>
+		</form>
+		if len(p.List) == 0 {
+			@EmptyState("No wins to show.")
+		}
+		<ul class="items">
+			for _, w := range p.List {
+				<li class="item">
+					<div class="item-body">
+						<p class="text"><a href={ link("wins", w.ID) + "/edit" }>{ w.Title }</a></p>
+						if w.Story != "" {
+							<p class="text">{ w.Story }</p>
+						}
+						<p class="muted">
+							if w.Job != "" {
+								{ w.Job } ·
+							}
+							{ strings.Join(w.Skills, ", ") }
+						</p>
+					</div>
+				</li>
+			}
+		</ul>
+		@Truncated(p.More)
+	}
+}
+
+templ WinEdit(heading, action string, jobs []field.Option, f WinForm, message string) {
+	@Layout(heading, "/wins") {
+		@PageHeader(heading)
+		@ErrorMessage(message)
+		<form class="form" method="post" action={ templ.SafeURL(action) }>
+			@FormField("Title", "title", "text", f.Title, templ.Attributes{"required": true, "maxlength": "200"})
+			@TextArea("Story: what you did and what changed", "story", f.Story, 6, 5000)
+			@FormField("Skills (comma separated)", "skills", "text", f.Skills, templ.Attributes{})
+			@Picker("Past job", "past_job_id", jobs, f.PastJobID)
+			@FormActions("/wins")
+		</form>
+	}
+}
+
+templ Jobs(list []wins.PastJob, query string, more bool) {
+	@Layout("Past jobs", "/jobs") {
+		@PageHeader("Past jobs") {
+			<a class="button" href="/jobs/new">New past job</a>
+		}
+		@SearchBox("/jobs", query)
+		if len(list) == 0 {
+			@EmptyState("No past jobs to show.")
+		} else {
+			<ul class="link-list">
+				for _, j := range list {
+					<li><a href={ link("jobs", j.ID) }>{ j.Employer }</a></li>
+				}
+			</ul>
+		}
+		@Truncated(more)
+	}
+}
+
+templ JobShow(j wins.PastJob, list []wins.Win) {
+	@Layout(j.Employer, "/jobs") {
+		@PageHeader(j.Employer) {
+			<a class="button button-quiet" href={ templ.SafeURL(path("jobs", j.ID) + "/edit") }>Edit</a>
+		}
+		<dl class="details">
+			if j.Title != "" {
+				<dt>Title</dt>
+				<dd>{ j.Title }</dd>
+			}
+			if !j.StartedOn.IsZero() {
+				<dt>From</dt>
+				<dd>{ j.StartedOn.String() }</dd>
+			}
+			if !j.EndedOn.IsZero() {
+				<dt>To</dt>
+				<dd>{ j.EndedOn.String() }</dd>
+			}
+		</dl>
+		if j.Pros != "" {
+			<h2>Pros</h2>
+			<p class="text">{ j.Pros }</p>
+		}
+		if j.Cons != "" {
+			<h2>Cons</h2>
+			<p class="text">{ j.Cons }</p>
+		}
+		if j.Notes != "" {
+			<h2>Notes</h2>
+			<p class="text">{ j.Notes }</p>
+		}
+		<h2>Wins</h2>
+		if len(list) == 0 {
+			@EmptyState("No wins linked to this job.")
+		}
+		<ul class="items">
+			for _, w := range list {
+				<li class="item">
+					<div class="item-body">
+						<p class="text"><a href={ link("wins", w.ID) + "/edit" }>{ w.Title }</a></p>
+						<p class="muted">{ strings.Join(w.Skills, ", ") }</p>
+					</div>
+				</li>
+			}
+		</ul>
+	}
+}
+
+templ JobEdit(heading, action, cancel string, f PastJobForm, message string) {
+	@Layout(heading, "/jobs") {
+		@PageHeader(heading)
+		@ErrorMessage(message)
+		<form class="form" method="post" action={ templ.SafeURL(action) }>
+			@FormField("Employer", "employer", "text", f.Employer, templ.Attributes{"required": true, "maxlength": "200"})
+			@FormField("Title", "title", "text", f.Title, templ.Attributes{"maxlength": "200"})
+			@FormField("Started", "started_on", "date", f.StartedOn, templ.Attributes{})
+			@FormField("Ended (blank if current)", "ended_on", "date", f.EndedOn, templ.Attributes{})
+			@TextArea("Pros", "pros", f.Pros, 4, 5000)
+			@TextArea("Cons", "cons", f.Cons, 4, 5000)
+			@TextArea("Notes", "notes", f.Notes, 4, 5000)
+			@FormActions(cancel)
+		</form>
+	}
+}

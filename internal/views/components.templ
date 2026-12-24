@@ -1,0 +1,99 @@
+package views
+
+import (
+	"bytes"
+	"fmt"
+
+	"github.com/yuin/goldmark"
+
+	"job-tracker/internal/field"
+)
+
+// PageHeader is the page title. Children become the action buttons.
+templ PageHeader(title string) {
+	<div class="page-header">
+		<h1>{ title }</h1>
+		<div class="actions">
+			{ children... }
+		</div>
+	</div>
+}
+
+// FormField is a labelled input. name doubles as the id. attrs adds things like
+// required or inputmode.
+templ FormField(label, name, inputType, value string, attrs templ.Attributes) {
+	<div class="field">
+		<label for={ name }>{ label }</label>
+		<input id={ name } name={ name } type={ inputType } value={ value } { attrs... }/>
+	</div>
+}
+
+templ TextArea(label, name, value string, rows int, max int) {
+	<div class="field">
+		<label for={ name }>{ label }</label>
+		<textarea id={ name } name={ name } rows={ fmt.Sprint(rows) } maxlength={ fmt.Sprint(max) }>{ value }</textarea>
+	</div>
+}
+
+templ Picker(label, name string, options []field.Option, value string) {
+	<div class="field">
+		<label for={ name }>{ label }</label>
+		<select id={ name } name={ name }>
+			<option value="">None</option>
+			for _, o := range options {
+				<option value={ o.ID.String() } selected?={ o.ID.String() == value }>{ o.Name }</option>
+			}
+		</select>
+	</div>
+}
+
+templ FormActions(cancel string) {
+	<div class="actions">
+		<button type="submit">Save</button>
+		<a class="button button-quiet" href={ templ.SafeURL(cancel) }>Cancel</a>
+	</div>
+}
+
+templ SearchBox(action, query string) {
+	<form class="search" method="get" action={ templ.SafeURL(action) } role="search">
+		<input type="search" name="q" value={ query } aria-label="Search" placeholder="Search"/>
+		<button type="submit" class="button-quiet">Search</button>
+	</form>
+}
+
+// ErrorMessage renders nothing when message is empty.
+templ ErrorMessage(message string) {
+	if message != "" {
+		<p class="error" role="alert">{ message }</p>
+	}
+}
+
+templ EmptyState(message string) {
+	<p class="empty">{ message }</p>
+}
+
+// Truncated warns that a list was cut at the page limit.
+templ Truncated(more bool) {
+	if more {
+		<p class="muted">{ fmt.Sprintf("Showing the first %d only. Search to narrow it down.", field.ListLimit) }</p>
+	}
+}
+
+// Markdown shows text as written in markdown. Raw HTML in it is dropped, not
+// passed through, so pasted text can't add markup. A button copies the text as
+// written.
+templ Markdown(text string) {
+	<div class="text markdown">
+		@templ.Raw(renderMarkdown(text))
+	</div>
+	<button type="button" class="button-quiet" data-copy={ text }>Copy</button>
+}
+
+func renderMarkdown(text string) string {
+	var out bytes.Buffer
+	// goldmark leaves raw HTML out unless asked to keep it.
+	if err := goldmark.Convert([]byte(text), &out); err != nil {
+		return ""
+	}
+	return out.String()
+}

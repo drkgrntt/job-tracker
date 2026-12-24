@@ -1,0 +1,396 @@
+package views
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/google/uuid"
+
+
+		"job-tracker/internal/applications"
+	"job-tracker/internal/dates"
+		"job-tracker/internal/documents"
+	"job-tracker/internal/searches"
+)
+
+type ApplicationForm struct {
+	Company, Role, ListingURL, ListingText string
+	AppliedOn, PayNote, Notes              string
+		ResumeDocURL                           string
+	FollowUpOn, Contact, Priority          string
+	Status                                  string // new applications only
+	// ListingLocked means a snapshot is saved, so it is shown but not editable.
+	ListingLocked bool
+}
+
+// ApplicationsPage is the home page.
+type ApplicationsPage struct {
+	List     []applications.Application
+	Counts   map[string]int
+	Query    string
+		Status   string
+	Priority string
+	Sort     string
+	More     bool
+	Location *time.Location
+	// Due is what needs a follow-up within a week, and Today is the day it is judged by.
+		Due   []applications.Application
+	Today dates.Date
+	// Search is the one being shown. Active is the one new applications go into.
+	Search searches.Search
+	Active searches.Search
+}
+
+templ Applications(p ApplicationsPage) {
+	@Layout("Applications", "/") {
+				@PageHeader("Applications") {
+			<a class="button" href="/applications/new">New application</a>
+		}
+		<p class="muted">
+			Search: <strong>{ p.Search.Name }</strong>
+			if !p.Search.Active {
+				{ " (closed " + day(*p.Search.EndedAt, p.Location) + ")" }
+			}
+			· <a href="/searches">All searches</a>
+		</p>
+		if !p.Search.Active {
+			<p class="notice">This search is closed. New applications go into <a href="/">{ p.Active.Name }</a>.</p>
+		}
+				if len(p.Due) > 0 {
+			<section class="due" aria-label="Follow-ups due">
+				<h2>Follow up</h2>
+				<ul>
+					for _, a := range p.Due {
+						<li>
+							<a href={ link("applications", a.ID) }>{ a.Company }</a>
+							<span class="muted">
+								{ a.FollowUpOn.String() }
+								if a.FollowUpOn.Before(p.Today) {
+									{ " (late)" }
+								}
+								if a.Contact != "" {
+									{ " · " + a.Contact }
+								}
+							</span>
+						</li>
+					}
+				</ul>
+			</section>
+		}
+		<ul class="stages">
+			for _, s := range applications.Statuses {
+				<li>
+										<a href={ templ.SafeURL(statusHref(p, s)) } aria-current?={ p.Status == s }>
+						<strong>{ fmt.Sprint(p.Counts[s]) }</strong>
+						{ title(s) }
+					</a>
+				</li>
+			}
+		</ul>
+		<form class="search" method="get" action="/" role="search">
+			<input type="hidden" name="search" value={ searchParam(p) }/>
+			<input type="search" name="q" value={ p.Query } aria-label="Search" placeholder="Search company, role, notes, listing"/>
+			<select name="status" aria-label="Status">
+				<option value="">Any status</option>
+				for _, s := range applications.Statuses {
+										<option value={ s } selected?={ p.Status == s }>{ title(s) }</option>
+				}
+			</select>
+			<select name="priority" aria-label="Priority">
+				<option value="">Any priority</option>
+				for _, s := range applications.Priorities {
+					<option value={ s } selected?={ p.Priority == s }>{ title(s) }</option>
+				}
+			</select>
+			<select name="sort" aria-label="Sort">
+				<option value="">Recently changed</option>
+				<option value="priority" selected?={ p.Sort == "priority" }>Priority</option>
+				<option value="follow_up" selected?={ p.Sort == "follow_up" }>Follow-up date</option>
+			</select>
+			<button type="submit" class="button-quiet">Search</button>
+		</form>
+		if len(p.List) == 0 {
+			@EmptyState("No applications to show.")
+		} else {
+			@TableWrap() {
+				<thead>
+					<tr><th>Company</th><th>Role</th><th>Status</th><th>Priority</th><th>Applied</th><th>Follow up</th></tr>
+				</thead>
+				<tbody>
+					for _, a := range p.List {
+						<tr>
+							<td><a href={ link("applications", a.ID) }>{ a.Company }</a></td>
+							<td>{ a.Role }</td>
+														<td>{ title(a.Status) }</td>
+							<td>{ title(a.Priority) }</td>
+							<td>{ a.AppliedOn.String() }</td>
+							<td>{ a.FollowUpOn.String() }</td>
+						</tr>
+					}
+				</tbody>
+			}
+		}
+		@Truncated(p.More)
+	}
+}
+
+// TableWrap scrolls a wide <table> sideways on narrow screens.
+templ TableWrap() {
+	<div class="table-wrap">
+		<table>
+			{ children... }
+		</table>
+	</div>
+}
+
+templ ApplicationEdit(heading, action, cancel string, creating bool, f ApplicationForm, message string) {
+	@Layout(heading, "/") {
+		@PageHeader(heading)
+		@ErrorMessage(message)
+		<form class="form" method="post" action={ templ.SafeURL(action) }>
+			@FormField("Company", "company", "text", f.Company, templ.Attributes{"required": true, "maxlength": "200"})
+			@FormField("Role", "role", "text", f.Role, templ.Attributes{"required": true, "maxlength": "200"})
+			@FormField("Listing link", "listing_url", "url", f.ListingURL, templ.Attributes{"maxlength": "2000"})
+			if creating {
+				<div class="field">
+					<label for="status">Status</label>
+					<select id="status" name="status">
+						for _, s := range applications.Statuses {
+							<option value={ s } selected?={ f.Status == s }>{ title(s) }</option>
+						}
+					</select>
+				</div>
+			}
+			@FormField("Applied on", "applied_on", "date", f.AppliedOn, templ.Attributes{})
+						@FormField("Pay", "pay_note", "text", f.PayNote, templ.Attributes{"maxlength": "200"})
+			<div class="field">
+				<label for="priority">Priority</label>
+				<select id="priority" name="priority">
+					<option value="">Not set</option>
+					for _, s := range applications.Priorities {
+						<option value={ s } selected?={ f.Priority == s }>{ title(s) }</option>
+					}
+				</select>
+			</div>
+			@FormField("Follow up on", "follow_up_on", "date", f.FollowUpOn, templ.Attributes{})
+			@FormField("Contact (who to follow up with)", "contact", "text", f.Contact, templ.Attributes{"maxlength": "200"})
+			@FormField("Tailored resume (Google Doc link)", "resume_doc_url", "url", f.ResumeDocURL, templ.Attributes{"maxlength": "2000"})
+			if f.ListingLocked {
+				<div class="field">
+					<label>Listing snapshot</label>
+					<p class="muted">Saved as it was. It can't be changed.</p>
+				</div>
+			} else {
+				@TextArea("Listing text (paste the whole listing; it can be saved once and not changed)", "listing_text", f.ListingText, 10, applications.ListingMax)
+			}
+			@TextArea("Notes", "notes", f.Notes, 4, 5000)
+			@FormActions(cancel)
+		</form>
+	}
+}
+
+// ApplicationPage is one application with everything attached to it.
+type ApplicationPage struct {
+	App      applications.Application
+	Events   []applications.Event
+	Docs     []documents.Document
+	PDFs     []documents.PDF
+	Location *time.Location
+	Message  string
+}
+
+templ ApplicationShow(p ApplicationPage) {
+	@Layout(p.App.Company, "/") {
+		@PageHeader(p.App.Company + ": " + p.App.Role) {
+			<a class="button button-quiet" href={ templ.SafeURL(path("applications", p.App.ID) + "/edit") }>Edit</a>
+		}
+		@ErrorMessage(p.Message)
+		<dl class="details">
+			<dt>Status</dt>
+			<dd>{ title(p.App.Status) }</dd>
+			if !p.App.AppliedOn.IsZero() {
+				<dt>Applied</dt>
+				<dd>{ p.App.AppliedOn.String() }</dd>
+			}
+						if p.App.Priority != "" {
+				<dt>Priority</dt>
+				<dd>{ title(p.App.Priority) }</dd>
+			}
+			if !p.App.FollowUpOn.IsZero() {
+				<dt>Follow up on</dt>
+				<dd>{ p.App.FollowUpOn.String() }</dd>
+			}
+			if p.App.Contact != "" {
+				<dt>Contact</dt>
+				<dd>{ p.App.Contact }</dd>
+			}
+			if p.App.PayNote != "" {
+				<dt>Pay</dt>
+				<dd>{ p.App.PayNote }</dd>
+			}
+			if isWeb(p.App.ListingURL) {
+				<dt>Listing</dt>
+				<dd><a href={ templ.SafeURL(p.App.ListingURL) } rel="noopener noreferrer">{ p.App.ListingURL }</a></dd>
+			}
+			if isWeb(p.App.ResumeDocURL) {
+				<dt>Resume Doc</dt>
+				<dd><a href={ templ.SafeURL(p.App.ResumeDocURL) } rel="noopener noreferrer">Open the tailored copy</a></dd>
+			}
+		</dl>
+		if p.App.Notes != "" {
+			<p class="text">{ p.App.Notes }</p>
+		}
+		<h2>Status</h2>
+		<form class="inline-form" method="post" action={ templ.SafeURL(path("applications", p.App.ID) + "/status") }>
+			<div class="field">
+				<label for="new_status">Move to</label>
+				<select id="new_status" name="status">
+					for _, s := range applications.Statuses {
+						<option value={ s } selected?={ p.App.Status == s }>{ title(s) }</option>
+					}
+				</select>
+			</div>
+			<div class="field">
+				<label for="status_note">Note</label>
+				<input id="status_note" name="note" type="text" maxlength="5000"/>
+			</div>
+			<button type="submit">Update</button>
+		</form>
+		<ul class="items">
+			for _, e := range p.Events {
+				<li class="item">
+					<div class="item-body">
+						<p class="text">
+							<strong>{ title(e.Status) }</strong>
+							if e.Note != "" {
+								<span class="muted">{ e.Note }</span>
+							}
+						</p>
+						<p class="muted">{ e.At.In(p.Location).Format("2006-01-02 15:04") }</p>
+					</div>
+				</li>
+			}
+		</ul>
+		<h2>Resume as sent</h2>
+		if len(p.PDFs) == 0 {
+			@EmptyState("No PDF saved yet.")
+		} else {
+			<ul class="items">
+				for _, f := range p.PDFs {
+					<li class="item">
+						<div class="item-body">
+							<p class="text"><a href={ link("pdfs", f.ID) }>Version { fmt.Sprint(f.Version) }: { f.Filename }</a></p>
+							<p class="muted">{ fmt.Sprintf("%d KB", (f.Size+1023)/1024) } · { f.CreatedAt.In(p.Location).Format("2006-01-02 15:04") }</p>
+						</div>
+					</li>
+				}
+			</ul>
+		}
+		<details>
+			<summary>Save a PDF</summary>
+			<form class="form" method="post" action={ templ.SafeURL(path("applications", p.App.ID) + "/pdfs") } enctype="multipart/form-data">
+				<div class="field">
+					<label for="pdf">PDF file (up to 5 MB). Saved as a new version; old versions are kept.</label>
+					<input id="pdf" name="pdf" type="file" accept="application/pdf" required/>
+				</div>
+				<div class="actions"><button type="submit">Save PDF</button></div>
+			</form>
+		</details>
+		<h2>Cover letters and answers</h2>
+		if len(p.Docs) == 0 {
+			@EmptyState("Nothing written yet.")
+		}
+		for _, d := range p.Docs {
+			<section>
+				<h3>
+					if d.Kind == "answer" {
+						{ d.Title }
+					} else {
+						Cover letter
+					}
+				</h3>
+				@Markdown(d.Body)
+				<p class="muted"><a href={ templ.SafeURL(path("documents", d.ID) + "/edit") }>Edit</a></p>
+			</section>
+		}
+		<details>
+			<summary>Add a cover letter or answer</summary>
+			<form class="form" method="post" action={ templ.SafeURL(path("applications", p.App.ID) + "/documents") }>
+				@DocumentFields(documents.Input{Kind: documents.CoverLetter})
+				<div class="actions"><button type="submit">Add</button></div>
+			</form>
+		</details>
+		<h2>Listing snapshot</h2>
+		if p.App.ListingText == "" {
+			@EmptyState("No listing text saved. Edit this application to paste it.")
+		} else {
+			<details>
+				<summary>Show the listing as saved</summary>
+				<p class="text">{ p.App.ListingText }</p>
+			</details>
+		}
+	}
+}
+
+templ DocumentFields(in documents.Input) {
+	<div class="field">
+		<label for="kind">Kind</label>
+		<select id="kind" name="kind">
+			<option value="cover_letter" selected?={ in.Kind == "cover_letter" }>Cover letter</option>
+			<option value="answer" selected?={ in.Kind == "answer" }>Answer</option>
+		</select>
+	</div>
+	@FormField("Question (for an answer)", "title", "text", in.Title, templ.Attributes{"maxlength": "5000"})
+	@TextArea("Text (markdown; headings are kept)", "body", in.Body, 10, documents.BodyMax)
+}
+
+templ DocumentEdit(appID uuid.UUID, id uuid.UUID, in documents.Input, message string) {
+	@Layout("Edit writing", "/") {
+		@PageHeader("Edit writing")
+		@ErrorMessage(message)
+		<form class="form" method="post" action={ templ.SafeURL(path("documents", id)) }>
+			@DocumentFields(in)
+			@FormActions(path("applications", appID))
+		</form>
+	}
+}
+
+// LibraryPage lists cover letters and answers across applications.
+type LibraryPage struct {
+	List  []documents.Document
+	Query string
+	Kind  string
+	More  bool
+}
+
+templ Library(p LibraryPage) {
+	@Layout("Writing", "/library") {
+		@PageHeader("Cover letters and answers")
+		<form class="search" method="get" action="/library" role="search">
+			<input type="search" name="q" value={ p.Query } aria-label="Search" placeholder="Search"/>
+			<select name="kind" aria-label="Kind">
+				<option value="">Both</option>
+				<option value="cover_letter" selected?={ p.Kind == "cover_letter" }>Cover letters</option>
+				<option value="answer" selected?={ p.Kind == "answer" }>Answers</option>
+			</select>
+			<button type="submit" class="button-quiet">Search</button>
+		</form>
+		if len(p.List) == 0 {
+			@EmptyState("Nothing to show.")
+		}
+		for _, d := range p.List {
+			<section>
+				<h3>
+					if d.Kind == "answer" {
+						{ d.Title }
+					} else {
+						Cover letter
+					}
+				</h3>
+				<p class="muted"><a href={ link("applications", d.ApplicationID) }>{ d.Application }</a> · { d.Search }</p>
+				@Markdown(d.Body)
+			</section>
+		}
+		@Truncated(p.More)
+	}
+}

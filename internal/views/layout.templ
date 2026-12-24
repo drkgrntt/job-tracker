@@ -1,0 +1,83 @@
+package views
+
+import "job-tracker/web"
+
+type navItem struct{ Path, Label string }
+
+var navItems = []navItem{
+		{"/", "Applications"},
+	{"/searches", "Searches"},
+
+	{"/library", "Writing"},
+	{"/wins", "Wins"},
+	{"/jobs", "Past jobs"},
+	{"/tokens", "Tokens"},
+}
+
+// document is the shell shared by signed-in pages and the login page.
+templ document(title string) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<meta name="color-scheme" content="light dark"/>
+			// The CSP blocks inline styles and eval, so htmx must not use them.
+			<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false}'/>
+			<title>{ title } · job tracker</title>
+			<link rel="stylesheet" href={ web.StylesheetURL }/>
+			<link rel="manifest" href="/static/manifest.json"/>
+			<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png"/>
+			<link rel="icon" href="/static/icons/icon-192.png"/>
+			<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff"/>
+			<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1e1e22"/>
+			<script src="/static/js/app.js" defer></script>
+			<script src="/static/js/htmx.min.js" defer></script>
+		</head>
+		<body>
+			{ children... }
+		</body>
+	</html>
+}
+
+templ navLinks(active string) {
+	for _, item := range navItems {
+		if item.Path == active {
+			<a href={ templ.SafeURL(item.Path) } aria-current="page">{ item.Label }</a>
+		} else {
+			<a href={ templ.SafeURL(item.Path) }>{ item.Label }</a>
+		}
+	}
+}
+
+templ logout() {
+	<form method="post" action="/logout">
+		<button type="submit" class="button-quiet">Log out</button>
+	</form>
+}
+
+// Layout wraps a signed-in page. active is the nav path to highlight. Phones get
+// the menu and wider screens the nav bar; CSS hides the other.
+templ Layout(title, active string) {
+	@document(title) {
+		<header class="topbar">
+			<a class="brand" href="/">job tracker</a>
+			<div class="wide-only">
+				@logout()
+			</div>
+			<details class="menu">
+				<summary aria-label="Menu"><span class="menu-icon"></span></summary>
+				<nav class="menu-panel" aria-label="Main">
+					@navLinks(active)
+					@logout()
+				</nav>
+			</details>
+		</header>
+		<nav class="nav wide-only" aria-label="Main">
+			@navLinks(active)
+		</nav>
+		<main class="page">
+			{ children... }
+		</main>
+	}
+}

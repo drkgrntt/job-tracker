@@ -1,0 +1,15 @@
+# Local development database only.
+name: jobs-dev
+services:
+  db:
+    image: postgres:13-alpine
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-jobtracker}
+      POSTGRES_USER: ${DB_USERNAME:-jobtracker}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5434}:5432"
+    volumes:
+      - db:/var/lib/postgresql/data
+volumes:
+  db:

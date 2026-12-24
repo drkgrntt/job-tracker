@@ -1,0 +1,75 @@
+package views
+
+import (
+	"time"
+
+	"job-tracker/internal/searches"
+)
+
+// SearchesPage lists every job search and starts a new one.
+type SearchesPage struct {
+	List     []searches.Search
+	Location *time.Location
+	Message  string
+	NewName  string
+}
+
+func day(t time.Time, loc *time.Location) string { return t.In(loc).Format("2006-01-02") }
+
+templ Searches(p SearchesPage) {
+	@Layout("Searches", "/searches") {
+		@PageHeader("Searches")
+		@ErrorMessage(p.Message)
+		<p class="muted">A search is one round of applying. The home page shows the active one. Closed searches stay readable, and their letters and answers still show up in Writing.</p>
+		@TableWrap() {
+			<thead>
+				<tr><th>Name</th><th>State</th><th>Started</th><th>Ended</th><th>Applications</th><th></th></tr>
+			</thead>
+			<tbody>
+				for _, s := range p.List {
+					<tr>
+						<td><a href={ templ.SafeURL("/?search=" + s.ID.String()) }>{ s.Name }</a></td>
+						<td>
+							if s.Active {
+								Active
+							} else {
+								Closed
+							}
+						</td>
+						<td>{ day(s.StartedAt, p.Location) }</td>
+						<td>
+							if s.EndedAt != nil {
+								{ day(*s.EndedAt, p.Location) }
+							}
+						</td>
+						<td>{ itoa(s.Applications) }</td>
+						<td>
+														<form class="inline-form" method="post" action={ link("searches", s.ID) }>
+								<input name="name" value={ s.Name } maxlength="200" aria-label={ "Rename " + s.Name } required/>
+								<button type="submit" class="button-quiet">Rename</button>
+							</form>
+							if !s.Active {
+								<form class="inline-form" method="post" action={ templ.SafeURL(path("searches", s.ID) + "/activate") }>
+									<button type="submit" class="button-quiet" aria-label={ "Make " + s.Name + " the active search" }>Make active</button>
+								</form>
+							}
+							if s.Applications == 0 {
+								<form class="inline-form" method="post" action={ templ.SafeURL(path("searches", s.ID) + "/delete") }>
+									<button type="submit" class="button-quiet" aria-label={ "Delete " + s.Name }>Delete</button>
+								</form>
+							}
+						</td>
+					</tr>
+				}
+			</tbody>
+		}
+		<h2>Start a new search</h2>
+		<p class="muted">This closes the active search. Nothing is deleted, and new applications go into the new one. Started one by mistake? Use Make active on the old one, or Delete on the empty new one.</p>
+		<form class="form" method="post" action="/searches">
+			@FormField("Name", "name", "text", p.NewName, templ.Attributes{"required": true, "maxlength": "200", "placeholder": "Spring 2030"})
+			<div class="actions">
+				<button type="submit">Start new search</button>
+			</div>
+		</form>
+	}
+}
