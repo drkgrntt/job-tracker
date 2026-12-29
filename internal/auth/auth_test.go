@@ -176,3 +176,73 @@ func TestSessions(t *testing.T) {
 		t.Fatal("prune", n, err)
 	}
 }
+
+func TestChangePassword(t *testing.T) {
+	ctx := context.Background()
+	db := testutil.NewDB(t)
+	s := auth.New(db)
+	now := time.Now()
+
+	const old = "old-password-1"
+	id, err := s.CreateUser(ctx, "a@b.co", old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherID, err := s.CreateUser(ctx, "c@d.co", "other-password-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	here, err := s.CreateSession(ctx, id, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	elsewhere, err := s.CreateSession(ctx, id, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	theirs, err := s.CreateSession(ctx, otherID, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	live := func(token string) bool {
+		_, err := s.FindSession(ctx, token, now)
+		return err == nil
+	}
+	loginWorks := func(email, password string) bool {
+		_, err := s.Authenticate(ctx, email, password)
+		return err == nil
+	}
+
+	// Refused changes leave the password and every session alone.
+	if err := s.ChangePassword(ctx, id, here, "wrong-password", "new-password-1"); !errors.Is(err, auth.ErrWrongPassword) {
+		t.Errorf("wrong current password: %v", err)
+	}
+	if err := s.ChangePassword(ctx, id, here, strings.Repeat("x", 73), "new-password-1"); !errors.Is(err, auth.ErrWrongPassword) {
+		t.Errorf("over-long current password: %v", err)
+	}
+	for name, next := range map[string]string{"short": "short", "long": strings.Repeat("x", 73), "same": old} {
+		err := s.ChangePassword(ctx, id, here, old, next)
+		if _, ok := apperr.Message(err); !ok {
+			t.Errorf("%s new password should be invalid, got %v", name, err)
+		}
+	}
+	if !loginWorks("a@b.co", old) || !live(here) || !live(elsewhere) {
+		t.Fatal("a refused change altered the account")
+	}
+
+	if err := s.ChangePassword(ctx, id, here, old, "new-password-1"); err != nil {
+		t.Fatal(err)
+	}
+	if !loginWorks("a@b.co", "new-password-1") || loginWorks("a@b.co", old) {
+		t.Error("the password did not change")
+	}
+	if !live(here) {
+		t.Error("the browser that changed the password was signed out")
+	}
+	if live(elsewhere) {
+		t.Error("another browser's session survived the change")
+	}
+	if !live(theirs) || !loginWorks("c@d.co", "other-password-1") {
+		t.Error("changing one password touched another account")
+	}
+}

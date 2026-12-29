@@ -20,7 +20,7 @@ A small job-search tracker. Each user has their own private data (the tenant is 
   6. `userctx.From` fails when there is no user. Never default to a "first user". Fail closed.
   7. A new route or MCP tool ships with a cross-tenant check in the same change: user A's record, user B's request, expect 404 or nothing, and A's row unchanged. The route and tool tests fail until you add it. Use two users in fixtures.
   8. Unique indexes on owned tables start with `user_id`.
-  9. `createuser` only creates; an existing email is refused. `createuser -reset` sets a new password for an existing account and ends only that user's sessions and tokens.
+  9. `createuser` only creates; an existing email is refused. `createuser -reset` sets a new password for an existing account and ends only that user's sessions and tokens. The Account page (`POST /account`) lets a signed-in user change their own password: it needs the current one, takes the user from the session, caps wrong guesses per user, ends their other sessions and keeps their API tokens.
   10. Errors, logs and exports never include another user's data or ids.
   11. When unsure whether something is per-user, treat it as per-user and ask.
 - SQL and business rules live in `internal/<domain>`, not in handlers or MCP tools.
