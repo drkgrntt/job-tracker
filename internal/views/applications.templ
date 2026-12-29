@@ -46,6 +46,7 @@ templ Applications(p ApplicationsPage) {
 				@PageHeader("Applications") {
 			<a class="button" href="/applications/new">New application</a>
 		}
+		<p class="muted">Every job you have saved or applied to in the active search, with where each one stands.</p>
 		<p class="muted">
 			Search: <strong>{ p.Search.Name }</strong>
 			if !p.Search.Active {
@@ -366,6 +367,7 @@ type LibraryPage struct {
 templ Library(p LibraryPage) {
 	@Layout("Writing", "/library") {
 		@PageHeader("Cover letters and answers")
+		<p class="muted">Every cover letter and application answer you have written, across all searches, so you can reuse them.</p>
 		<form class="search" method="get" action="/library" role="search">
 			<input type="search" name="q" value={ p.Query } aria-label="Search" placeholder="Search"/>
 			<select name="kind" aria-label="Kind">

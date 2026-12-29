@@ -45,3 +45,9 @@ Built and tested, not yet used by hand. Multi-user (the tenant is the user) adde
 
 - Lists stop at 500 (50 per list over MCP) and say there is more.
 - Search is plain `ILIKE`, fine for hundreds of applications.
+
+## 2026-12-29: Account page (branch `account-page`)
+
+- `/account`: signed-in users change their own password (current password, new, confirm). Ends their other sessions, keeps API tokens, caps wrong guesses at 10 an hour per user. Tests in `internal/auth` and `internal/server/account_test.go`; each was shown to fail when its code was broken.
+- One-line "what this page is for" notes added under the Applications, Writing, Wins and Past jobs headings (Searches and Tokens already had one).
+- Viewed 2026-12-29 on a scratch database at desktop and 375px wide: the Account page (empty, wrong password, success) and the new briefs. Uncommitted, not deployed.

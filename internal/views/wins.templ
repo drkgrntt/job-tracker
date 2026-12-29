@@ -24,6 +24,7 @@ templ Wins(p WinsPage) {
 		@PageHeader("Wins") {
 			<a class="button" href="/wins/new">New win</a>
 		}
+		<p class="muted">Things you got done that you can point to in a cover letter or an interview. Tag each with the skills it shows.</p>
 		<p class="muted">
 			for _, s := range p.Skills {
 				<a href={ templ.SafeURL("/wins?skill=" + s.Skill) }>{ s.Skill }</a>
@@ -79,6 +80,7 @@ templ Jobs(list []wins.PastJob, query string, more bool) {
 		@PageHeader("Past jobs") {
 			<a class="button" href="/jobs/new">New past job</a>
 		}
+		<p class="muted">Your earlier employers and roles, with what you learned at each.</p>
 		@SearchBox("/jobs", query)
 		if len(list) == 0 {
 			@EmptyState("No past jobs to show.")

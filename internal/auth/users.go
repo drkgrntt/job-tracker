@@ -65,11 +65,19 @@ var ErrUserExists = errors.New("an account with that email already exists")
 // ErrNoSuchUser means there is no account with that email to reset.
 var ErrNoSuchUser = errors.New("no account with that email")
 
+// ErrWrongPassword means the current password given to ChangePassword is wrong.
+var ErrWrongPassword = errors.New("the current password is wrong")
+
 // hashed checks the email and password and returns the bcrypt hash.
 func hashed(email, password string) (string, error) {
 	if a, err := mail.ParseAddress(email); err != nil || a.Address != email {
 		return "", apperr.Invalid("Enter a valid email address.")
 	}
+	return hashPassword(password)
+}
+
+// hashPassword checks the password's length and returns the bcrypt hash.
+func hashPassword(password string) (string, error) {
 	if len(password) < minPassword || len(password) > maxPassword {
 		return "", apperr.Invalid(fmt.Sprintf("Password must be %d to %d bytes.", minPassword, maxPassword))
 	}
@@ -132,4 +140,55 @@ func (s *Service) ResetUser(ctx context.Context, email, password string) (uuid.U
 		return uuid.Nil, err
 	}
 	return id, tx.Commit()
+}
+
+// ChangePassword is a signed-in user changing their own password. It needs the
+// current password, refuses a new one that is the same, and ends that user's
+// other sessions; the session holding keepToken stays. API tokens are left
+// alone, unlike ResetUser: this is the owner's own choice, not a recovery.
+func (s *Service) ChangePassword(ctx context.Context, userID uuid.UUID, keepToken, current, next string) error {
+	var hash []byte
+	err := s.db.QueryRowContext(ctx, `SELECT password_hash FROM users WHERE id = $1`, userID).Scan(&hash)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrWrongPassword
+	}
+	if err != nil {
+		return fmt.Errorf("find user: %w", err)
+	}
+	if len(current) > maxPassword || bcrypt.CompareHashAndPassword(hash, []byte(current)) != nil {
+		return ErrWrongPassword
+	}
+	if next == current {
+		return apperr.Invalid("The new password must be different from the current one.")
+	}
+	newHash, err := hashPassword(next)
+	if err != nil {
+		return err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1`, userID, newHash); err != nil {
+		return fmt.Errorf("change password: %w", err)
+	}
+	keep := hashToken(keepToken)
+	if _, err := tx.ExecContext(ctx, `
+		DELETE FROM sessions
+		WHERE user_id = $1 AND token_hash <> $2 AND previous_token_hash IS DISTINCT FROM $2`,
+		userID, keep); err != nil {
+		return fmt.Errorf("end other sessions: %w", err)
+	}
+	return tx.Commit()
+}
+
+// Email is the signed-in user's own address, for showing on their account page.
+func (s *Service) Email(ctx context.Context, userID uuid.UUID) (string, error) {
+	var email string
+	if err := s.db.QueryRowContext(ctx, `SELECT email FROM users WHERE id = $1`, userID).Scan(&email); err != nil {
+		return "", fmt.Errorf("find email: %w", err)
+	}
+	return email, nil
 }
