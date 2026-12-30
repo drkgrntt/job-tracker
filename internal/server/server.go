@@ -14,6 +14,7 @@ import (
 	"job-tracker/internal/server/controllers"
 	"job-tracker/internal/server/deps"
 	"job-tracker/internal/server/middleware"
+	"job-tracker/internal/views"
 	"job-tracker/web"
 )
 
@@ -52,6 +53,7 @@ func New(d deps.Deps, baseURL string) (*fiber.App, error) {
 	app.Use("/static", filesystem.New(filesystem.Config{Root: http.FS(static)}),
 		func(*fiber.Ctx) error { return fiber.ErrNotFound })
 
+	views.FeedbackOn = d.Desk != nil
 	controllers.Mount(app, d)
 	mountMCP(app, d, baseURL)
 	mountUpload(app, d)
