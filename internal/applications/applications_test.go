@@ -2,6 +2,7 @@ package applications_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -319,5 +320,96 @@ func TestFollowUpByLeavesOutDateBoundaryAndClosedApplications(t *testing.T) {
 	}
 	if got := names(list); !slices.Equal(got, []string{"late", "on the day"}) {
 		t.Fatalf("due = %v", got)
+	}
+}
+
+func TestPatchAppendsAndReplacesNotesAndKeepsTheRest(t *testing.T) {
+	db, ctx := testutil.NewDBAs(t)
+	due := dates.New(2027, 1, 5)
+	id, err := applications.Create(ctx, db, applications.Input{
+		Company: "A", Role: "R", Notes: "NOT APPLIED YET", PayNote: "$200k", Contact: "Sam", Priority: "cold",
+	}, "saved", today)
+	if err != nil {
+		t.Fatal(err)
+	}
+	add := "Applied 2026-12-30."
+	if err := applications.Patch(ctx, db, id, applications.Change{Notes: &add, AppendNotes: true, FollowUpOn: &due}); err != nil {
+		t.Fatal(err)
+	}
+	a, _ := applications.Get(ctx, db, id)
+	if a.Notes != "NOT APPLIED YET\n\nApplied 2026-12-30." || a.FollowUpOn != due || a.PayNote != "$200k" || a.Contact != "Sam" || a.Priority != "cold" || a.Status != "saved" {
+		t.Fatalf("got %+v", a)
+	}
+	// Appending to empty notes adds no leading blank lines.
+	id2, _ := applications.Create(ctx, db, applications.Input{Company: "B", Role: "R"}, "", today)
+	if err := applications.Patch(ctx, db, id2, applications.Change{Notes: &add, AppendNotes: true}); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := applications.Get(ctx, db, id2); b.Notes != add {
+		t.Fatalf("notes = %q", b.Notes)
+	}
+	// Replace swaps the notes; a blank pay note and priority clear; a zero date clears the follow-up.
+	fresh, blank, none := "Rewritten.", "", dates.Date{}
+	if err := applications.Patch(ctx, db, id, applications.Change{Notes: &fresh, PayNote: &blank, Priority: &blank, FollowUpOn: &none}); err != nil {
+		t.Fatal(err)
+	}
+	a, _ = applications.Get(ctx, db, id)
+	if a.Notes != fresh || a.PayNote != "" || a.Priority != "" || !a.FollowUpOn.IsZero() {
+		t.Fatalf("got %+v", a)
+	}
+}
+
+func TestPatchLogsEachChangeInTheHistoryWithoutChangingStatus(t *testing.T) {
+	db, ctx := testutil.NewDBAs(t)
+	id, _ := applications.Create(ctx, db, applications.Input{Company: "A", Role: "R"}, "applied", today)
+	n, hot := "More.", "hot"
+	if err := applications.Patch(ctx, db, id, applications.Change{Notes: &n, AppendNotes: true, Priority: &hot}); err != nil {
+		t.Fatal(err)
+	}
+	events, _ := applications.Events(ctx, db, id)
+	if len(events) != 2 || events[1].Status != "applied" || events[1].Note != "Edited: notes (added to), priority" {
+		t.Fatalf("events = %+v", events)
+	}
+	// A patch that changes nothing records nothing.
+	if err := applications.Patch(ctx, db, id, applications.Change{Priority: &hot}); err != nil {
+		t.Fatal(err)
+	}
+	if events, _ = applications.Events(ctx, db, id); len(events) != 2 {
+		t.Fatalf("no-op logged: %+v", events)
+	}
+}
+
+func TestPatchRefusals(t *testing.T) {
+	db, ctx := testutil.NewDBAs(t)
+	id, _ := applications.Create(ctx, db, applications.Input{Company: "A", Role: "R", Notes: strings.Repeat("x", 4990)}, "", today)
+	long, bad := strings.Repeat("y", 20), "lukewarm"
+	if err := applications.Patch(ctx, db, id, applications.Change{Notes: &long, AppendNotes: true}); !isInvalid(err) {
+		t.Errorf("an append past the notes limit: %v", err)
+	}
+	if err := applications.Patch(ctx, db, id, applications.Change{Priority: &bad}); !isInvalid(err) {
+		t.Errorf("bad priority: %v", err)
+	}
+	if err := applications.Patch(ctx, db, id, applications.Change{}); !isInvalid(err) {
+		t.Errorf("an empty patch: %v", err)
+	}
+	if err := applications.Patch(ctx, db, uuid.New(), applications.Change{Priority: &bad}); err != apperr.ErrNotFound {
+		t.Errorf("missing id: %v", err)
+	}
+	a, _ := applications.Get(ctx, db, id)
+	if len(a.Notes) != 4990 || a.Priority != "" {
+		t.Errorf("a refused patch changed the row: %+v", a)
+	}
+}
+
+func TestPatchCannotTouchAnotherUsersApplication(t *testing.T) {
+	db, ctx := testutil.NewDBAs(t)
+	id, _ := applications.Create(ctx, db, applications.Input{Company: "A", Role: "R", Notes: "mine"}, "", today)
+	other := testutil.NewUser(t, db, "other@example.test")
+	n := "hijack"
+	if err := applications.Patch(other, db, id, applications.Change{Notes: &n}); err != apperr.ErrNotFound {
+		t.Fatalf("got %v, want not found", err)
+	}
+	if a, _ := applications.Get(ctx, db, id); a.Notes != "mine" {
+		t.Fatalf("row changed: %+v", a)
 	}
 }

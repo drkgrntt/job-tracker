@@ -199,6 +199,105 @@ func Update(ctx context.Context, db *sql.DB, id uuid.UUID, in Input) error {
 	return field.OneRow(res, nil)
 }
 
+// Change is a partial edit of the fields that go stale as a search moves on.
+// A nil field is left alone. A blank PayNote or Priority clears it, and a zero
+// FollowUpOn clears the follow-up date. Status and the listing snapshot have
+// their own paths.
+type Change struct {
+	Notes       *string
+	AppendNotes bool // add Notes after the existing notes instead of replacing them
+	PayNote     *string
+	Priority    *string
+	FollowUpOn  *dates.Date
+}
+
+// Patch applies a Change in one transaction and records what changed in the
+// status history, under the status the application already has. A change that
+// alters nothing records nothing.
+func Patch(ctx context.Context, db *sql.DB, id uuid.UUID, c Change) error {
+	userID, err := userctx.From(ctx)
+	if err != nil {
+		return err
+	}
+	if c.Notes == nil && c.PayNote == nil && c.Priority == nil && c.FollowUpOn == nil {
+		return apperr.Invalid("Nothing to change.")
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var cur Application
+	err = tx.QueryRowContext(ctx, `
+		SELECT status, notes, pay_note, priority, follow_up_on FROM applications
+		WHERE id = $1 AND user_id = $2 FOR UPDATE`, id, userID).Scan(&cur.Status, &cur.Notes, &cur.PayNote, &cur.Priority, &cur.FollowUpOn)
+	if errors.Is(err, sql.ErrNoRows) {
+		return apperr.ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	next := cur
+	var changed []string
+	if c.Notes != nil {
+		add := strings.TrimSpace(*c.Notes)
+		switch {
+		case !c.AppendNotes:
+			next.Notes = add
+		case add == "":
+		case cur.Notes == "":
+			next.Notes = add
+		default:
+			next.Notes = cur.Notes + "\n\n" + add
+		}
+		if next.Notes != cur.Notes {
+			if c.AppendNotes {
+				changed = append(changed, "notes (added to)")
+			} else {
+				changed = append(changed, "notes")
+			}
+		}
+	}
+	if c.PayNote != nil {
+		next.PayNote = *c.PayNote
+	}
+	if c.Priority != nil {
+		next.Priority = *c.Priority
+	}
+	if c.FollowUpOn != nil {
+		next.FollowUpOn = *c.FollowUpOn
+	}
+	// Run the same checks as a full edit; the fields not being edited pass.
+	checked, err := Input{Company: "-", Role: "-", PayNote: next.PayNote, Notes: next.Notes, Priority: next.Priority}.clean()
+	if err != nil {
+		return err
+	}
+	next.PayNote, next.Notes = checked.PayNote, checked.Notes
+	if next.PayNote != cur.PayNote {
+		changed = append(changed, "pay note")
+	}
+	if next.Priority != cur.Priority {
+		changed = append(changed, "priority")
+	}
+	if next.FollowUpOn != cur.FollowUpOn {
+		changed = append(changed, "follow-up date")
+	}
+	if len(changed) == 0 {
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE applications SET notes = $3, pay_note = $4, priority = $5, follow_up_on = $6, updated_at = now()
+		WHERE id = $1 AND user_id = $2`, id, userID, next.Notes, next.PayNote, next.Priority, next.FollowUpOn); err != nil {
+		return saveError(err)
+	}
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO application_events (user_id, application_id, status, note) VALUES ($1, $2, $3, $4)`,
+		userID, id, cur.Status, "Edited: "+strings.Join(changed, ", ")); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 // SetStatus moves an application to a new status and records it. Moving to
 // "applied" sets the applied date if there is none. Setting the status it
 // already has is not an error and records nothing.
