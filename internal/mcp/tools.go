@@ -62,6 +62,15 @@ type applicationInput struct {
 	Priority     *string `json:"priority,omitempty" jsonschema:"hot, warm or cold; blank clears it"`
 }
 
+type applicationUpdate struct {
+	ID         string  `json:"id"`
+	Notes      *string `json:"notes,omitempty" jsonschema:"text for the notes; see notes_mode"`
+	NotesMode  string  `json:"notes_mode,omitempty" jsonschema:"append (the default) adds notes after the existing ones; replace swaps them"`
+	PayNote    *string `json:"pay_note,omitempty" jsonschema:"blank clears it"`
+	Priority   *string `json:"priority,omitempty" jsonschema:"hot, warm or cold; blank clears it"`
+	FollowUpOn *string `json:"follow_up_on,omitempty" jsonschema:"date to follow up, such as 2027-01-05; blank clears it"`
+}
+
 type statusInput struct {
 	ID     string `json:"id"`
 	Status string `json:"status" jsonschema:"saved, applied, screening, interviewing, offer, rejected or withdrawn"`
@@ -278,6 +287,29 @@ func (t tools) saveApplication(ctx context.Context, in applicationInput) (any, e
 	return recordRef{appID.UUID.String()}, applications.Update(ctx, t.DB, appID.UUID, in2)
 }
 
+func (t tools) updateApplication(ctx context.Context, in applicationUpdate) (any, error) {
+	appID, err := requiredID("id", in.ID)
+	if err != nil {
+		return nil, err
+	}
+	c := applications.Change{Notes: in.Notes, PayNote: in.PayNote, Priority: in.Priority}
+	switch strings.TrimSpace(in.NotesMode) {
+	case "", "append":
+		c.AppendNotes = true
+	case "replace":
+	default:
+		return nil, apperr.Invalid("notes_mode must be append or replace.")
+	}
+	if in.FollowUpOn != nil {
+		d, err := day("follow_up_on", *in.FollowUpOn, dates.Date{})
+		if err != nil {
+			return nil, err
+		}
+		c.FollowUpOn = &d
+	}
+	return recordRef{appID.String()}, applications.Patch(ctx, t.DB, appID, c)
+}
+
 func (t tools) setApplicationStatus(ctx context.Context, in statusInput) (any, error) {
 	appID, err := requiredID("id", in.ID)
 	if err != nil {
@@ -400,6 +432,7 @@ func (t tools) addWriteTools(s *sdk.Server) {
 	add(s, "start_search", "Start a new job search. This closes the active one, which stays readable. Only when the user asks for a fresh round; new applications go into the new search.", false, t.startSearch)
 
 	add(s, "save_application", "Create an application (company and role required), or update one by id. Paste the full listing text when creating: it is saved as a snapshot that can't change later.", false, t.saveApplication)
+	add(s, "update_application", "Change an application's notes, pay note, priority or follow-up date without resending the rest. Notes are added after the existing ones unless notes_mode is replace. Each change is recorded in the history. Use set_application_status for the status.", false, t.updateApplication)
 	add(s, "set_application_status", "Move an application to a new status and record it in its history. Moving to applied sets the applied date if there is none.", false, t.setApplicationStatus)
 	add(s, "save_document", "Create or update a cover letter or an answer (markdown) on an application. For an answer, the title is the question.", false, t.saveDocument)
 	add(s, "attach_resume_pdf", "Save the resume PDF as sent, as the next version of that application. Saved versions never change.", false, t.attachResumePDF)
