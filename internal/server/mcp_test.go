@@ -123,7 +123,7 @@ func toolNames(t *testing.T, s *sdk.ClientSession) []string {
 	return names
 }
 
-var writeTools = []string{"start_search", "save_application", "set_application_status", "save_document", "attach_resume_pdf",
+var writeTools = []string{"start_search", "save_application", "update_application", "set_application_status", "save_document", "attach_resume_pdf",
 	"save_past_job", "save_win"}
 
 func TestMCPReadOnlyToken(t *testing.T) {
@@ -205,6 +205,17 @@ func TestMCPManagesTheTracker(t *testing.T) {
 	if n := len(items(must(t, s, "search_applications", map[string]any{"follow_up_by": "2027-01-04"}))); n != 0 {
 		t.Errorf("not yet due: %d", n)
 	}
+	// update_application adds to the notes, keeps what it isn't given, and logs the edit.
+	must(t, s, "update_application", map[string]any{"id": appID, "notes": "Intro call booked.", "notes_mode": "append", "priority": "hot", "follow_up_on": ""})
+	cur := must(t, s, "get_application", map[string]any{"id": appID})
+	curText, _ := json.Marshal(cur)
+	for _, want := range []string{"Referred by Sam\\n\\nIntro call booked.", `"hot"`, "Sam Lee", "Edited: notes (added to), priority, follow-up date"} {
+		if !strings.Contains(string(curText), want) {
+			t.Errorf("after update_application, missing %q in %s", want, curText)
+		}
+	}
+	must(t, s, "update_application", map[string]any{"id": appID, "notes": "Rewritten.", "notes_mode": "replace"})
+	must(t, s, "update_application", map[string]any{"id": appID, "notes": "Referred by Sam", "notes_mode": "replace", "priority": "warm", "follow_up_on": "2027-01-05"})
 	must(t, s, "save_document", map[string]any{"id": letter, "body": "## Why Acme\n\nI really like platforms."})
 	must(t, s, "save_win", map[string]any{"id": win, "story": "Moved CI to caching."})
 
@@ -266,6 +277,11 @@ func TestMCPManagesTheTracker(t *testing.T) {
 	for name, args := range map[string]map[string]any{
 		"save_application":       {"company": "x"},
 		"save_application ":      {"id": appID, "listing_text": "rewritten"},
+		"update_application":     {"id": appID},
+		"update_application ":    {"id": appID, "notes": "x", "notes_mode": "prepend"},
+		"update_application  ":   {"id": appID, "priority": "lukewarm"},
+		"update_application   ":  {"id": appID, "follow_up_on": "soon"},
+		"update_application    ": {"id": "junk", "priority": "hot"},
 		"set_application_status": {"id": appID, "status": "ghosted"},
 		"save_document":          {"application_id": appID, "kind": "answer", "body": "no question"},
 		"attach_resume_pdf":      {"application_id": appID, "filename": "x.pdf", "content_base64": "!!!"},
