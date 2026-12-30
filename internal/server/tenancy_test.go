@@ -229,6 +229,13 @@ func TestResettingOneAccountLeavesTheOthersAlone(t *testing.T) {
 
 // ---- MCP ----
 
+// notFound is what an MCP tool says for a record that is not the caller's.
+const notFound = "not found"
+
+// linkGone is what a tool says when a row points at a parent that is not the
+// caller's: the composite foreign key refuses it (AGENTS.md rule 5).
+const linkGone = "That linked record no longer exists."
+
 func TestMCPTokensOnlyReachTheirOwnersData(t *testing.T) {
 	app, d := newApp(t)
 	addUserNamed(t, d, "a@example.com")
@@ -253,8 +260,9 @@ func TestMCPTokensOnlyReachTheirOwnersData(t *testing.T) {
 	pdf := base64.StdEncoding.EncodeToString([]byte("%PDF-1.7 mine"))
 	must(t, a, "attach_resume_pdf", map[string]any{"application_id": appID, "filename": "resume.pdf", "content_base64": pdf})
 
-	// Each tool, as B, aimed at A's records. refused: must error. empty: must
-	// succeed and show none of A's text.
+	// Each tool, as B, aimed at A's records. refused: must fail with exactly
+	// "not found", so A's ids look like they don't exist (AGENTS.md rule 4), not
+	// with some unrelated error. empty: must succeed and show none of A's text.
 	type check struct {
 		refused bool
 		args    map[string]any
@@ -287,14 +295,14 @@ func TestMCPTokensOnlyReachTheirOwnersData(t *testing.T) {
 	}
 	// Asking for A's search by id is refused, and B starting one leaves A's alone.
 	aSearch := must(t, a, "list_searches", map[string]any{})["searches"].([]any)[0].(map[string]any)["id"].(string)
-	if out, msg := call(t, b, "search_applications", map[string]any{"search": aSearch}); msg == "" {
-		t.Errorf("B read A's search by id: %v", out)
+	if out, msg := call(t, b, "search_applications", map[string]any{"search": aSearch}); msg != notFound {
+		t.Errorf("B reading A's search by id: want %q, got %q (%v)", notFound, msg, out)
 	}
 	for name, c := range checks {
 		out, msg := call(t, b, name, c.args)
 		if c.refused {
-			if msg == "" {
-				t.Errorf("B: %s on A's record succeeded: %v", name, out)
+			if msg != notFound {
+				t.Errorf("B: %s on A's record: want error %q, got %q (%v)", name, notFound, msg, out)
 			}
 			continue
 		}
@@ -310,11 +318,11 @@ func TestMCPTokensOnlyReachTheirOwnersData(t *testing.T) {
 	}
 	// A win cannot point at another user's past job, and a new document cannot
 	// be put on another user's application.
-	if _, msg := call(t, b, "save_win", map[string]any{"title": "borrowed", "past_job_id": job}); msg == "" {
-		t.Error("B saved a win under A's past job")
+	if _, msg := call(t, b, "save_win", map[string]any{"title": "borrowed", "past_job_id": job}); msg != linkGone {
+		t.Errorf("B saving a win under A's past job: want %q, got %q", linkGone, msg)
 	}
-	if _, msg := call(t, b, "save_document", map[string]any{"application_id": appID, "kind": "cover_letter", "body": "planted"}); msg == "" {
-		t.Error("B saved a document on A's application")
+	if _, msg := call(t, b, "save_document", map[string]any{"application_id": appID, "kind": "cover_letter", "body": "planted"}); msg != notFound {
+		t.Errorf("B saving a document on A's application: want %q, got %q", notFound, msg)
 	}
 
 	// A's records are as they were, and the same calls work for A.

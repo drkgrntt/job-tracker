@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"net/url"
@@ -19,7 +20,9 @@ import (
 	"job-tracker/internal/apitokens"
 	"job-tracker/internal/applications"
 	"job-tracker/internal/dates"
+	"job-tracker/internal/server"
 	"job-tracker/internal/server/deps"
+	"job-tracker/internal/testutil"
 )
 
 // listen serves the real app on loopback so the SDK client can reach it.
@@ -71,7 +74,7 @@ func newTokenFor(t *testing.T, d deps.Deps, email string, canWrite bool) string 
 		addUserNamed(t, d, email)
 	}
 
-	secret, err := apitokens.Create(ctxFor(t, d, email), d.DB, "test", canWrite)
+	secret, err := apitokens.Create(ctxFor(t, d, email), d.DB, "test", canWrite, d.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -380,5 +383,54 @@ func TestTokensPage(t *testing.T) {
 	}
 	if res, _ := do(t, app, "GET", page+"/junk/revoke", opts{cookie: cookie}); res.StatusCode != 404 {
 		t.Errorf("junk id: %d", res.StatusCode)
+	}
+}
+
+func TestTokensExpire(t *testing.T) {
+	d := deps.New(testutil.NewDB(t), true, time.UTC)
+	now := time.Now()
+	d.Now = func() time.Time { return now }
+	app, err := server.New(d, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	endpoint := listen(t, app)
+	form := addUser(t, d)
+	res, _ := do(t, app, "POST", "/login", opts{form: form})
+	cookie := cookieFrom(res).Value
+	secret := newToken(t, d, true)
+	ctx := context.Background()
+
+	if _, err := connect(t, endpoint, secret); err != nil {
+		t.Fatalf("fresh token refused: %v", err)
+	}
+	if _, body := do(t, app, "GET", "/tokens", opts{cookie: cookie}); !strings.Contains(body, "expires "+now.Add(apitokens.Lifetime).UTC().Format("2006-01-02")) {
+		t.Errorf("tokens page does not show the expiry date: %s", body)
+	}
+
+	now = now.Add(apitokens.Lifetime - time.Second)
+	if _, err := apitokens.Authenticate(ctx, d.DB, secret, d.Now()); err != nil {
+		t.Errorf("token refused one second before expiry: %v", err)
+	}
+	now = now.Add(time.Second)
+	if _, err := apitokens.Authenticate(ctx, d.DB, secret, d.Now()); !errors.Is(err, apitokens.ErrNoToken) {
+		t.Errorf("token at its expiry time: want ErrNoToken, got %v", err)
+	}
+	if _, err := connect(t, endpoint, secret); err == nil {
+		t.Error("expired token still reaches /mcp")
+	}
+	// The session has lapsed by now too, so sign in again.
+	res, _ = do(t, app, "POST", "/login", opts{form: form})
+	cookie = cookieFrom(res).Value
+	if _, body := do(t, app, "GET", "/tokens", opts{cookie: cookie}); !strings.Contains(body, "expired ") {
+		t.Errorf("tokens page does not say the token expired: %s", body)
+	}
+
+	// A token made before expiry existed has no date and keeps working.
+	if _, err := d.DB.Exec(`UPDATE api_tokens SET expires_at = NULL`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := connect(t, endpoint, secret); err != nil {
+		t.Errorf("token with no expiry refused: %v", err)
 	}
 }

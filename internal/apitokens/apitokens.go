@@ -27,9 +27,12 @@ const (
 	maxList = 200
 	// touchEvery keeps a busy client from writing last_used_at on every call.
 	touchEvery = 5 * time.Minute
+	// Lifetime is how long a new token works. A client needs a new token after
+	// that; the Tokens page shows the date.
+	Lifetime = 365 * 24 * time.Hour
 )
 
-// ErrNoToken means the token is unknown or revoked.
+// ErrNoToken means the token is unknown, revoked or expired.
 var ErrNoToken = errors.New("no such API token")
 
 // Token is one token's record. The token itself is not kept.
@@ -40,7 +43,14 @@ type Token struct {
 	CanWrite   bool
 	LastUsedAt *time.Time
 	RevokedAt  *time.Time
-	CreatedAt  time.Time
+	// ExpiresAt is nil for tokens made before expiry existed: they never lapse.
+	ExpiresAt *time.Time
+	CreatedAt time.Time
+}
+
+// Expired reports whether the token has lapsed at now.
+func (t Token) Expired(now time.Time) bool {
+	return t.ExpiresAt != nil && !now.Before(*t.ExpiresAt)
 }
 
 func hash(secret string) string {
@@ -48,8 +58,9 @@ func hash(secret string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// Create makes a token and returns it. This is the only time it can be read.
-func Create(ctx context.Context, db *sql.DB, name string, canWrite bool) (string, error) {
+// Create makes a token that expires Lifetime after now, and returns it. This is
+// the only time it can be read.
+func Create(ctx context.Context, db *sql.DB, name string, canWrite bool, now time.Time) (string, error) {
 	userID, err := userctx.From(ctx)
 	if err != nil {
 		return "", err
@@ -69,7 +80,8 @@ func Create(ctx context.Context, db *sql.DB, name string, canWrite bool) (string
 	}
 	secret := prefix + base64.RawURLEncoding.EncodeToString(b)
 	_, err = db.ExecContext(ctx,
-		`INSERT INTO api_tokens (user_id, name, token_hash, can_write) VALUES ($1, $2, $3, $4)`, userID, name, hash(secret), canWrite)
+		`INSERT INTO api_tokens (user_id, name, token_hash, can_write, expires_at) VALUES ($1, $2, $3, $4, $5)`,
+		userID, name, hash(secret), canWrite, now.Add(Lifetime))
 	if err != nil {
 		return "", fmt.Errorf("create API token: %w", err)
 	}
@@ -83,7 +95,7 @@ func List(ctx context.Context, db *sql.DB) ([]Token, error) {
 		return nil, err
 	}
 	rows, err := db.QueryContext(ctx, `
-		SELECT id, name, can_write, last_used_at, revoked_at, created_at FROM api_tokens
+		SELECT id, name, can_write, last_used_at, revoked_at, expires_at, created_at FROM api_tokens
 		WHERE user_id = $1
 		ORDER BY revoked_at IS NOT NULL, created_at DESC, id LIMIT $2`, userID, maxList)
 	if err != nil {
@@ -93,7 +105,7 @@ func List(ctx context.Context, db *sql.DB) ([]Token, error) {
 	var out []Token
 	for rows.Next() {
 		var t Token
-		if err := rows.Scan(&t.ID, &t.Name, &t.CanWrite, &t.LastUsedAt, &t.RevokedAt, &t.CreatedAt); err != nil {
+		if err := rows.Scan(&t.ID, &t.Name, &t.CanWrite, &t.LastUsedAt, &t.RevokedAt, &t.ExpiresAt, &t.CreatedAt); err != nil {
 			return nil, fmt.Errorf("list API tokens: %w", err)
 		}
 		out = append(out, t)
@@ -109,8 +121,8 @@ func Get(ctx context.Context, db *sql.DB, id uuid.UUID) (Token, error) {
 	}
 	t := Token{ID: id, UserID: userID}
 	err = db.QueryRowContext(ctx,
-		`SELECT name, can_write, last_used_at, revoked_at, created_at FROM api_tokens WHERE id = $1 AND user_id = $2`, id, userID).
-		Scan(&t.Name, &t.CanWrite, &t.LastUsedAt, &t.RevokedAt, &t.CreatedAt)
+		`SELECT name, can_write, last_used_at, revoked_at, expires_at, created_at FROM api_tokens WHERE id = $1 AND user_id = $2`, id, userID).
+		Scan(&t.Name, &t.CanWrite, &t.LastUsedAt, &t.RevokedAt, &t.ExpiresAt, &t.CreatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Token{}, apperr.ErrNotFound
 	}
@@ -150,7 +162,7 @@ func RevokeAll(ctx context.Context, tx *sql.Tx, userID uuid.UUID) error {
 	return nil
 }
 
-// Authenticate returns the live token matching secret, or ErrNoToken.
+// Authenticate returns the live, unexpired token matching secret, or ErrNoToken.
 func Authenticate(ctx context.Context, db *sql.DB, secret string, now time.Time) (Token, error) {
 	var t Token
 	if !strings.HasPrefix(secret, prefix) {
@@ -159,9 +171,9 @@ func Authenticate(ctx context.Context, db *sql.DB, secret string, now time.Time)
 	// The token itself proves whose it is, so this is the one lookup with no user.
 	err := db.QueryRowContext(ctx, `
 		-- tenant:exempt a token hash is unique across users and names its owner
-		SELECT id, user_id, name, can_write, last_used_at, created_at FROM api_tokens
-		WHERE token_hash = $1 AND revoked_at IS NULL`, hash(secret)).
-		Scan(&t.ID, &t.UserID, &t.Name, &t.CanWrite, &t.LastUsedAt, &t.CreatedAt)
+		SELECT id, user_id, name, can_write, last_used_at, expires_at, created_at FROM api_tokens
+		WHERE token_hash = $1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > $2)`, hash(secret), now).
+		Scan(&t.ID, &t.UserID, &t.Name, &t.CanWrite, &t.LastUsedAt, &t.ExpiresAt, &t.CreatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return t, ErrNoToken
 	}

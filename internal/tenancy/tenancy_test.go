@@ -119,42 +119,172 @@ func TestUniqueIndexesStartWithTheUser(t *testing.T) {
 // ownedSQL finds a statement that touches an owned table.
 var ownedSQL = regexp.MustCompile(`(?is)\b(from|join|into|update)\s+(` + strings.Join(owned, "|") + `)\b`)
 
+var (
+	sqlComment  = regexp.MustCompile(`--[^\n]*|/\*.*?\*/`)
+	sqlInsert   = regexp.MustCompile(`(?is)^\s*(with\b.*?\)\s*)?insert\s+into\s+\w+\s*\(([^)]*)\)`)
+	sqlWhere    = regexp.MustCompile(`(?is)\bwhere\b(.*)$`)
+	sqlUserTest = regexp.MustCompile(`(?i)\buser_id\s*(=|in\b|is\b)`)
+)
+
+// scopesToUser reports whether a statement is limited to one user: an INSERT
+// lists user_id among its columns, and anything else compares user_id in its
+// WHERE clause. A user_id that only appears in the SELECT list, a comment or a
+// JOIN does not count.
+func scopesToUser(sql string) bool {
+	sql = sqlComment.ReplaceAllString(sql, " ")
+	if m := sqlInsert.FindStringSubmatch(sql); m != nil {
+		for _, col := range strings.Split(m[2], ",") {
+			if strings.EqualFold(strings.TrimSpace(col), "user_id") {
+				return true
+			}
+		}
+	}
+	if m := sqlWhere.FindStringSubmatch(sql); m != nil {
+		return sqlUserTest.MatchString(m[1])
+	}
+	return false
+}
+
+// TestScopesToUser checks the lint itself: each bad statement must be refused.
+func TestScopesToUser(t *testing.T) {
+	good := []string{
+		`SELECT id FROM wins WHERE id = $1 AND user_id = $2`,
+		`UPDATE wins SET title = $1 WHERE user_id = $2 AND id = $3`,
+		`INSERT INTO wins (user_id, title) VALUES ($1, $2)`,
+		`INSERT INTO wins (title, user_id) SELECT $1, $2`,
+		`SELECT w.id FROM wins w JOIN past_jobs p ON p.id = w.past_job_id WHERE w.user_id = $1`,
+		`SELECT id FROM wins WHERE user_id IN ($1)`,
+	}
+	bad := []string{
+		`SELECT id, user_id FROM wins WHERE id = $1`,
+		`SELECT id FROM wins WHERE id = $1 -- user_id = $2`,
+		`SELECT id FROM wins /* user_id = $1 */ WHERE id = $1`,
+		`SELECT w.id FROM wins w JOIN users u ON u.id = w.user_id WHERE w.id = $1`,
+		`SELECT id FROM wins`,
+		`UPDATE wins SET user_id = $1 WHERE id = $2`,
+		`DELETE FROM wins WHERE id = $1`,
+		`INSERT INTO wins (title) VALUES ($1)`,
+		`INSERT INTO wins (title) VALUES ($1) -- user_id`,
+	}
+	for _, q := range good {
+		if !scopesToUser(q) {
+			t.Errorf("wrongly refused: %s", q)
+		}
+	}
+	for _, q := range bad {
+		if scopesToUser(q) {
+			t.Errorf("wrongly accepted: %s", q)
+		}
+	}
+}
+
 // TestEverySQLStatementNamesTheUser reads the Go source. Any string that reads
-// or writes an owned table must mention user_id. It is a net, not a proof:
-// the cross-tenant tests below show each query really filters.
+// or writes an owned table must filter on user_id (see scopesToUser), or insert
+// it. It is a net, not a proof: the cross-tenant tests below show each query
+// really filters.
 func TestEverySQLStatementNamesTheUser(t *testing.T) {
 	root := ".."
 	fset := token.NewFileSet()
-	checked := 0
+	var files []*ast.File
 	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") ||
 			strings.HasSuffix(path, "_templ.go") {
 			return err
 		}
 		f, err := parser.ParseFile(fset, path, nil, 0)
-		if err != nil {
-			return err
-		}
-		ast.Inspect(f, func(n ast.Node) bool {
-			lit, ok := n.(*ast.BasicLit)
-			if !ok || lit.Kind != token.STRING {
-				return true
-			}
-			sql, err := strconv.Unquote(lit.Value)
-			if err != nil || !ownedSQL.MatchString(sql) {
-				return true
-			}
-			checked++
-			if strings.Contains(sql, "tenant:exempt") || strings.Contains(sql, "user_id") {
-				return true
-			}
-			t.Errorf("%s: SQL on an owned table without user_id:\n%s", fset.Position(lit.Pos()), sql)
-			return true
-		})
-		return nil
+		files = append(files, f)
+		return err
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+
+	// A query kept in a const and finished at the call site (const + "WHERE ...")
+	// is checked as the joined text, and not on its own.
+	consts := map[string]*ast.BasicLit{} // "dir/name" -> literal
+	for _, f := range files {
+		dir := filepath.Dir(fset.Position(f.Pos()).Filename)
+		for _, decl := range f.Decls {
+			gd, ok := decl.(*ast.GenDecl)
+			if !ok || gd.Tok != token.CONST {
+				continue
+			}
+			for _, spec := range gd.Specs {
+				vs := spec.(*ast.ValueSpec)
+				for i, name := range vs.Names {
+					if i >= len(vs.Values) {
+						continue
+					}
+					if lit, ok := vs.Values[i].(*ast.BasicLit); ok && lit.Kind == token.STRING {
+						consts[dir+"/"+name.Name] = lit
+					}
+				}
+			}
+		}
+	}
+
+	checked := 0
+	joined := map[*ast.BasicLit]bool{} // literals already checked as part of a join
+	check := func(pos token.Pos, sql string) {
+		if !ownedSQL.MatchString(sql) {
+			return
+		}
+		checked++
+		if strings.Contains(sql, "tenant:exempt") || scopesToUser(sql) {
+			return
+		}
+		t.Errorf("%s: SQL on an owned table that does not filter or insert user_id:\n%s", fset.Position(pos), sql)
+	}
+	for _, f := range files {
+		dir := filepath.Dir(fset.Position(f.Pos()).Filename)
+		ast.Inspect(f, func(n ast.Node) bool {
+			be, ok := n.(*ast.BinaryExpr)
+			if !ok || be.Op != token.ADD {
+				return true
+			}
+			var sb strings.Builder
+			var used []*ast.BasicLit
+			var walk func(e ast.Expr) bool
+			walk = func(e ast.Expr) bool {
+				switch e := e.(type) {
+				case *ast.BinaryExpr:
+					return e.Op == token.ADD && walk(e.X) && walk(e.Y)
+				case *ast.BasicLit:
+					v, err := strconv.Unquote(e.Value)
+					sb.WriteString(v)
+					return e.Kind == token.STRING && err == nil
+				case *ast.Ident:
+					lit := consts[dir+"/"+e.Name]
+					if lit == nil {
+						return false
+					}
+					v, _ := strconv.Unquote(lit.Value)
+					sb.WriteString(v)
+					used = append(used, lit)
+					return true
+				}
+				return false
+			}
+			if walk(be) && len(used) > 0 {
+				for _, lit := range used {
+					joined[lit] = true
+				}
+				check(be.Pos(), sb.String())
+			}
+			return true
+		})
+	}
+	for _, f := range files {
+		ast.Inspect(f, func(n ast.Node) bool {
+			lit, ok := n.(*ast.BasicLit)
+			if !ok || lit.Kind != token.STRING || joined[lit] {
+				return true
+			}
+			if sql, err := strconv.Unquote(lit.Value); err == nil {
+				check(lit.Pos(), sql)
+			}
+			return true
+		})
 	}
 	if checked < 25 {
 		t.Errorf("only %d statements found; the scan is probably broken", checked)
@@ -218,7 +348,7 @@ func TestAnotherUsersRowsAreInvisible(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	secret, err := apitokens.Create(a, db, "mine", true)
+	secret, err := apitokens.Create(a, db, "mine", true, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -426,7 +556,7 @@ func TestNoUserFailsClosed(t *testing.T) {
 	_, checks["wins.GetWin"] = wins.GetWin(none, db, id)
 	_, _, checks["wins.Search"] = wins.Search(none, db, wins.Filter{})
 	_, checks["wins.SkillCounts"] = wins.SkillCounts(none, db)
-	_, checks["apitokens.Create"] = apitokens.Create(none, db, "t", false)
+	_, checks["apitokens.Create"] = apitokens.Create(none, db, "t", false, time.Now())
 	_, checks["apitokens.List"] = apitokens.List(none, db)
 	_, checks["apitokens.Get"] = apitokens.Get(none, db, id)
 	checks["apitokens.Revoke"] = apitokens.Revoke(none, db, id, time.Now())
