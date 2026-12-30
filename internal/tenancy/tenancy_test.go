@@ -33,7 +33,7 @@ import (
 
 // owned is every table whose rows belong to one user. A new table is either
 // added here or is a global table in TestEveryTableIsOwnedOrGlobal.
-var owned = []string{"applications", "application_events", "documents", "resume_pdfs", "past_jobs", "wins", "api_tokens", "searches"}
+var owned = []string{"applications", "application_events", "documents", "resume_pdfs", "past_jobs", "wins", "api_tokens", "searches", "upload_links"}
 
 var today = dates.New(2026, 12, 23)
 
@@ -106,7 +106,7 @@ func TestUniqueIndexesStartWithTheUser(t *testing.T) {
 		if strings.Contains(def, "(id, user_id)") || strings.Contains(def, " (user_id,") || strings.Contains(def, " (user_id)") {
 			continue
 		}
-		if table == "api_tokens" && strings.Contains(def, "(token_hash)") {
+		if (table == "api_tokens" || table == "upload_links") && strings.Contains(def, "(token_hash)") {
 			continue // a random secret, unique across users on purpose
 		}
 		t.Errorf("unique index %s on %s does not start with user_id: %s", index, table, def)

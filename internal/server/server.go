@@ -54,5 +54,6 @@ func New(d deps.Deps, baseURL string) (*fiber.App, error) {
 
 	controllers.Mount(app, d)
 	mountMCP(app, d, baseURL)
+	mountUpload(app, d)
 	return app, nil
 }

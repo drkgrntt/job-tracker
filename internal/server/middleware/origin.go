@@ -17,7 +17,7 @@ func SameOrigin(baseURL string) (fiber.Handler, error) {
 	}
 	return func(c *fiber.Ctx) error {
 		// MCP takes a bearer token, never a cookie, and checks Origin itself.
-		if c.Path() == MCPPath {
+		if c.Path() == MCPPath || strings.HasPrefix(c.Path(), UploadPrefix) {
 			return c.Next()
 		}
 		switch c.Method() {

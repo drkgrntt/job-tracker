@@ -6,6 +6,8 @@ Start here. Update at every checkpoint and before stopping.
 
 Built and tested, not yet used by hand. Multi-user (the tenant is the user) added 2026-12-23. Nothing committed and not deployed. Runs locally only.
 
+2026-12-30: branch `resume-upload-url` adds MCP tool `get_resume_upload_url` and the public `PUT /upload/<secret>` route (migration 00008, package `uploadlinks`). Built and tested, not pushed or deployed. Deploy runs the migration.
+
 ## Needs the user
 
 - [ ] Run it locally and try it (see the README).
