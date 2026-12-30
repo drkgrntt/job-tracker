@@ -10,6 +10,11 @@ import (
 // with a bearer token. The match is exact.
 const MCPPath = "/mcp"
 
+// UploadPrefix is where one-time resume upload links live. Like MCP they skip
+// the session and Origin middleware: the secret in the path is the credential,
+// and the handler checks it. curl sends no Origin.
+const UploadPrefix = "/upload/"
+
 // OriginMatches reports whether a request's Origin header is the app's own.
 func OriginMatches(baseURL, header string) bool {
 	return origin(header) != "" && origin(header) == origin(baseURL)

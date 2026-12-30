@@ -20,7 +20,7 @@ import (
 // mountMCP adds the MCP endpoint. It is outside the session middleware, so
 // every check happens here, before the protocol handler sees the request.
 func mountMCP(app *fiber.App, d deps.Deps, baseURL string) {
-	handler := mcp.NewHandler(mcp.Config{DB: d.DB, Location: d.Location, Now: d.Now})
+	handler := mcp.NewHandler(mcp.Config{DB: d.DB, Location: d.Location, Now: d.Now, BaseURL: baseURL})
 	failures := middleware.NewFailureLimiter(10, 5*time.Minute, d.Now)
 
 	unauthorized := func(c *fiber.Ctx) error {

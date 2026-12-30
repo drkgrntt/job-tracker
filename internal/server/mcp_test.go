@@ -123,7 +123,7 @@ func toolNames(t *testing.T, s *sdk.ClientSession) []string {
 	return names
 }
 
-var writeTools = []string{"start_search", "save_application", "update_application", "set_application_status", "save_document", "attach_resume_pdf",
+var writeTools = []string{"start_search", "save_application", "update_application", "set_application_status", "save_document", "attach_resume_pdf", "get_resume_upload_url",
 	"save_past_job", "save_win"}
 
 func TestMCPReadOnlyToken(t *testing.T) {

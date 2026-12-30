@@ -274,6 +274,7 @@ func TestMCPTokensOnlyReachTheirOwnersData(t *testing.T) {
 		"update_application":     {true, map[string]any{"id": appID, "notes": "planted", "notes_mode": "append", "priority": "hot"}},
 		"save_document":          {true, map[string]any{"id": doc, "body": "planted"}},
 		"attach_resume_pdf":      {true, map[string]any{"application_id": appID, "filename": "evil.pdf", "content_base64": pdf}},
+		"get_resume_upload_url":  {true, map[string]any{"application_id": appID}},
 		"save_past_job":          {true, map[string]any{"id": job, "employer": "Evil"}},
 		"save_win":               {true, map[string]any{"id": win, "title": "Evil"}},
 		"search_applications":    {false, map[string]any{"query": "SecretCorp"}},

@@ -12,6 +12,7 @@ import (
 	"job-tracker/internal/dates"
 	"job-tracker/internal/documents"
 	"job-tracker/internal/searches"
+	"job-tracker/internal/uploadlinks"
 	"job-tracker/internal/wins"
 )
 
@@ -60,6 +61,10 @@ type applicationInput struct {
 	FollowUpOn   *string `json:"follow_up_on,omitempty" jsonschema:"date to follow up; blank clears it"`
 	Contact      *string `json:"contact,omitempty" jsonschema:"who to follow up with"`
 	Priority     *string `json:"priority,omitempty" jsonschema:"hot, warm or cold; blank clears it"`
+}
+
+type uploadURLInput struct {
+	ApplicationID string `json:"application_id"`
 }
 
 type applicationUpdate struct {
@@ -358,6 +363,24 @@ func (t tools) attachResumePDF(ctx context.Context, in pdfInput) (any, error) {
 	return documents.AddPDF(ctx, t.DB, appID, in.Filename, data)
 }
 
+func (t tools) getResumeUploadURL(ctx context.Context, in uploadURLInput) (any, error) {
+	appID, err := requiredID("application_id", in.ApplicationID)
+	if err != nil {
+		return nil, err
+	}
+	secret, expires, err := uploadlinks.Create(ctx, t.DB, appID, t.Now())
+	if err != nil {
+		return nil, err
+	}
+	url := strings.TrimRight(t.BaseURL, "/") + "/upload/" + secret
+	return map[string]any{
+		"url":        url,
+		"expires_at": expires,
+		"curl":       "curl --fail-with-body -X PUT --data-binary @resume.pdf '" + url + "?filename=resume.pdf'",
+		"note":       "Works once, for this application only, until it expires. Replace resume.pdf with the file's path. The PDF is saved as the next version.",
+	}, nil
+}
+
 func (t tools) savePastJob(ctx context.Context, in pastJobInput) (any, error) {
 	var in2 wins.PastJobInput
 	jobID, err := id("id", in.ID)
@@ -436,6 +459,7 @@ func (t tools) addWriteTools(s *sdk.Server) {
 	add(s, "set_application_status", "Move an application to a new status and record it in its history. Moving to applied sets the applied date if there is none.", false, t.setApplicationStatus)
 	add(s, "save_document", "Create or update a cover letter or an answer (markdown) on an application. For an answer, the title is the question.", false, t.saveDocument)
 	add(s, "attach_resume_pdf", "Save the resume PDF as sent, as the next version of that application. Saved versions never change.", false, t.attachResumePDF)
+	add(s, "get_resume_upload_url", "Get a short-lived, single-use link for uploading a resume PDF to an application with curl from the user's own machine, so the file never passes through this conversation. Use it instead of attach_resume_pdf for anything large. The upload saves as the next version.", false, t.getResumeUploadURL)
 	add(s, "save_past_job", "Create or update a past job: employer, dates, pros and cons.", false, t.savePastJob)
 	add(s, "save_win", "Create or update a win: an achievement worth reusing, with skill tags and an optional past job.", false, t.saveWin)
 }

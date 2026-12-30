@@ -121,6 +121,9 @@ func unprotected(t *testing.T, app *fiber.App) (bad []string, checked int) {
 		if r.Path == middleware.MCPPath { // checked below: it takes a token
 			continue
 		}
+		if strings.HasPrefix(r.Path, middleware.UploadPrefix) { // checked below: the secret in the path is the credential
+			continue
+		}
 		if r.Path == "/login" || r.Path == "/health" || strings.HasPrefix(r.Path, "/static/") {
 			continue
 		}
@@ -141,6 +144,10 @@ func TestEveryRouteRequiresAuth(t *testing.T) {
 		if res, _ := do(t, app, method, "/mcp", opts{}); res.StatusCode != http.StatusUnauthorized {
 			t.Errorf("%s /mcp without a token: %d", method, res.StatusCode)
 		}
+	}
+	// An upload link with a wrong secret is refused, and nothing is saved.
+	if res, _ := do(t, app, "PUT", "/upload/up_dummy", opts{headers: map[string]string{"Origin": ""}}); res.StatusCode != http.StatusNotFound {
+		t.Errorf("PUT /upload with a wrong secret: %d", res.StatusCode)
 	}
 	bad, checked := unprotected(t, app)
 	if len(bad) > 0 {

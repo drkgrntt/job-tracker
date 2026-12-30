@@ -31,6 +31,8 @@ type Config struct {
 	DB       *sql.DB
 	Location *time.Location
 	Now      func() time.Time
+	// BaseURL is the app's public address, used to build upload links.
+	BaseURL string
 }
 
 type tools struct{ Config }
