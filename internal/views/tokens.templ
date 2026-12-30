@@ -10,10 +10,23 @@ import (
 type TokensData struct {
 	Tokens   []apitokens.Token
 	Location *time.Location
+	Now      time.Time
 	Name     string
 	CanWrite bool
 	Created  string
 	Error    string
+}
+
+// tokenExpiry says when a token stops working. Tokens made before expiry
+// existed have no date.
+func tokenExpiry(t *time.Time, now time.Time, loc *time.Location) string {
+	if t == nil {
+		return "no expiry"
+	}
+	if !now.Before(*t) {
+		return "expired " + t.In(loc).Format("2006-01-02")
+	}
+	return "expires " + t.In(loc).Format("2006-01-02")
 }
 
 func tokenTime(t *time.Time, loc *time.Location) string {
@@ -48,6 +61,7 @@ templ Tokens(d TokensData) {
 									Read only
 								}
 								· last used { tokenTime(t.LastUsedAt, d.Location) }
+								· { tokenExpiry(t.ExpiresAt, d.Now, d.Location) }
 							</p>
 						</div>
 						if t.RevokedAt == nil {

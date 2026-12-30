@@ -38,7 +38,7 @@ All tables get `id uuid`, `created_at`, `updated_at` unless noted. Every table b
 | Table | Key columns |
 |---|---|
 | `users`, `sessions` | as in pipeline and ledger |
-| `api_tokens` | user_id, name, token_hash, can_write, last_used_at, revoked_at. A token acts as its user |
+| `api_tokens` | user_id, name, token_hash, can_write, last_used_at, expires_at, revoked_at. A token acts as its user |
 | `searches` | name, ended_at (null = the active one; one per user). Applications belong to one |
 | `applications` | search_id, company, role, listing_url, listing_text (write-once), status, applied_on, pay_note, notes, resume_doc_url, follow_up_on, contact, priority (hot/warm/cold, set by hand) |
 | `application_events` | application_id, status, note, created_at |

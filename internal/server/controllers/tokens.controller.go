@@ -15,6 +15,7 @@ func init() {
 				return err
 			}
 			data.Location = d.Location
+			data.Now = d.Now()
 			return Render(c, views.Tokens(data))
 		}
 
@@ -24,7 +25,7 @@ func init() {
 		// it is never put in a URL or cookie.
 		app.Post("/tokens", func(c *fiber.Ctx) error {
 			data := views.TokensData{Name: c.FormValue("name"), CanWrite: c.FormValue("can_write") != ""}
-			secret, err := apitokens.Create(c.UserContext(), d.DB, data.Name, data.CanWrite)
+			secret, err := apitokens.Create(c.UserContext(), d.DB, data.Name, data.CanWrite, d.Now())
 			if err != nil {
 				return fail(c, err, func(msg string) error {
 					data.Error = msg

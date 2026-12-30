@@ -19,7 +19,7 @@ Built and tested, not yet used by hand. Multi-user (the tenant is the user) adde
 - Listing snapshots are write-once. A typo can't be fixed.
 - Repo is private. Not yet on GitHub.
 - No signup page and no row-level security (see `DECISIONS.md`). Fine for people the owner adds; revisit before hosting strangers.
-- Open from the 2026-12-23 security audit: tokens never expire (low); the SQL lint only checks that a query mentions `user_id`, not that it filters by it, and the MCP "refused" check accepts any error (test gaps). The login lockout and `createuser` takeover findings are fixed.
+- From the 2026-12-23 security audit, all fixed: new tokens expire after 365 days (tokens made earlier have no expiry until set by hand), the SQL lint now requires `user_id` in the WHERE clause or the INSERT columns, and the MCP cross-tenant check asserts "not found". The login lockout and `createuser` takeover findings are fixed too.
 - TODO: nightly backups to R2 are copied from pipeline but untested here, and local use needs none.
 
 ## Checkpoints
@@ -37,7 +37,7 @@ Built and tested, not yet used by hand. Multi-user (the tenant is the user) adde
 
 - Viewed in Chromium on 2026-12-23 at desktop and 375px wide: the applications list, one application, wins, and the new-application form. Not viewed: edit forms, past jobs, writing search, the PDF upload form, the tokens page. No real phone. The follow-up, contact and priority fields (form, list, "Follow up" box) are covered by tests but not yet viewed in a browser. Searches (the Searches page, the closed-search view and the Follow up box) were viewed at desktop and 375px wide on a scratch database on 2026-12-23.
 - The copy button's clipboard write was not tried (tests only check that it holds the raw markdown).
-- The service worker failed to register in that browser (console error fetching `/static/sw.js`). Not investigated. Pipeline's PWA files were copied as they were.
+- The service worker failed to register in the Claude browser pane ("unknown error when fetching the script"). Not an app bug: the same error appears for a bare `sw.js` served by Python's http.server, and the app serves `/static/sw.js` correctly (200, JS type, `Service-Worker-Allowed: /`). Registration is untested in a normal Chrome or on a phone.
 - `cmd/createuser`, backups, the Docker image and `deploy/` were renamed only. Not run.
 - No real MCP client has connected yet. The tests use the Go SDK client.
 
