@@ -3,7 +3,9 @@ package server
 
 import (
 	"io/fs"
+	"log/slog"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -17,9 +19,24 @@ import (
 	"job-tracker/web"
 )
 
+// accessFormURL keeps raw only if it is an absolute https URL. Anything else
+// turns the request-access page off, with a warning at startup.
+func accessFormURL(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.Host == "" {
+		slog.Warn("ACCESS_FORM_URL is not an absolute https URL; request access is off")
+		return ""
+	}
+	return raw
+}
+
 // New builds the app. Middleware order matters: everything is registered before
 // any route, so no route can skip auth.
 func New(d deps.Deps, baseURL string) (*fiber.App, error) {
+	d.AccessFormURL = accessFormURL(d.AccessFormURL)
 	sameOrigin, err := middleware.SameOrigin(baseURL)
 	if err != nil {
 		return nil, err

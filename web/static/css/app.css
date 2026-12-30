@@ -280,3 +280,6 @@ summary { cursor: pointer; padding: var(--space-2) 0; color: var(--accent); }
 }
 .due h2 { margin: 0 0 var(--space-2); font-size: 1rem; }
 .due ul { list-style: none; margin: 0; padding: 0; }
+
+/* Honeypot field: off-screen for people, still filled in by bots. */
+.hp-field { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }

@@ -10,6 +10,8 @@ Built and tested, not yet used by hand. Multi-user (the tenant is the user) adde
 
 2026-12-30: branch `resume-upload-url` adds MCP tool `get_resume_upload_url` and the public `PUT /upload/<secret>` route (migration 00008, package `uploadlinks`). Built and tested, not pushed or deployed. Deploy runs the migration.
 
+2026-12-30: branch `request-access` adds a public `GET /request-access` page (off unless `ACCESS_FORM_URL` is an https URL). It posts to the external forms service and stores nothing. Built test-first, not committed, not deployed.
+
 ## Needs the user
 
 - [ ] Run it locally and try it (see the README).

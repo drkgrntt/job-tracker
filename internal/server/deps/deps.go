@@ -17,6 +17,11 @@ type Deps struct {
 	Now           func() time.Time
 	Location      *time.Location // decides what "today" means
 	SecureCookies bool
+	// AccessFormURL is where "Request access" posts. Empty turns the feature off.
+	AccessFormURL string
+	// TurnstileSiteKey is the public key of the human check on that form. "" leaves
+	// the check off, which the forms service refuses if it requires one.
+	TurnstileSiteKey string
 }
 
 // Today is the current date where the user is.

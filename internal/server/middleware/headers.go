@@ -9,6 +9,12 @@ import (
 // csp allows only this site's files: no inline scripts or styles.
 const csp = "default-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
 
+// FormActionCSP is csp with one more origin allowed for form posts. Only the
+// access-request page uses it, so the rest of the site keeps the strict policy.
+func FormActionCSP(origin string) string {
+	return strings.Replace(csp, "form-action 'self'", "form-action 'self' "+origin, 1)
+}
+
 // SecurityHeaders sets the response headers. HSTS needs HTTPS, so it is off
 // locally.
 func SecurityHeaders(hsts bool) fiber.Handler {
@@ -32,4 +38,13 @@ func SecurityHeaders(hsts bool) fiber.Handler {
 		}
 		return c.Next()
 	}
+}
+
+// AllowTurnstile lets the current page load Cloudflare's human check. Call it
+// after the page's policy is set.
+func AllowTurnstile(c *fiber.Ctx) {
+	const origin = "https://challenges.cloudflare.com"
+	policy := string(c.Response().Header.Peek("Content-Security-Policy"))
+	c.Set("Content-Security-Policy", strings.Replace(policy, "default-src 'self';",
+		"default-src 'self'; script-src 'self' "+origin+"; frame-src "+origin+";", 1))
 }

@@ -57,3 +57,7 @@ Kept: every backup for 30 days, one a week to 6 months, one a month to 7 years.
 ## Update
 
 Pull the new bundle, then `docker compose up -d --build`. Migrations run on start.
+
+## Request access (optional)
+
+Set `ACCESS_FORM_URL` to the forms service and `TURNSTILE_SITE_KEY` to its public Turnstile site key. If the service checks for a human and the key is unset, every request is refused.

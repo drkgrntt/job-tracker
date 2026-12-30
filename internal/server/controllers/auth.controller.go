@@ -24,7 +24,7 @@ func init() {
 		})
 
 		app.Get("/login", func(c *fiber.Ctx) error {
-			return Render(c, views.Login("", ""))
+			return Render(c, views.Login("", "", d.AccessFormURL != ""))
 		})
 
 		limit := middleware.RateLimit(10, 5*time.Minute, d.Now)
@@ -50,7 +50,7 @@ func init() {
 			userID, err := d.Auth.Authenticate(c.UserContext(), email, c.FormValue("password"))
 			if errors.Is(err, auth.ErrBadLogin) {
 				c.Status(fiber.StatusUnprocessableEntity)
-				return Render(c, views.Login(email, "Wrong email or password."))
+				return Render(c, views.Login(email, "Wrong email or password.", d.AccessFormURL != ""))
 			}
 			if err != nil {
 				return err

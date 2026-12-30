@@ -124,7 +124,7 @@ func unprotected(t *testing.T, app *fiber.App) (bad []string, checked int) {
 		if strings.HasPrefix(r.Path, middleware.UploadPrefix) { // checked below: the secret in the path is the credential
 			continue
 		}
-		if r.Path == "/login" || r.Path == "/health" || strings.HasPrefix(r.Path, "/static/") {
+		if r.Path == "/login" || r.Path == "/request-access" || r.Path == "/health" || strings.HasPrefix(r.Path, "/static/") { // request-access is public by design
 			continue
 		}
 		path := param.ReplaceAllString(r.Path, "dummy")
