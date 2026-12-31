@@ -28,22 +28,23 @@ func init() {
 		})
 
 		limit := middleware.RateLimit(10, 5*time.Minute, d.Now)
-		// Guessing is capped per account, so one attacker can't use up everyone's
-		// allowance and lock every user out. The all-accounts cap is only a
-		// backstop for spraying across many emails, so it is set well above what
-		// a few addresses can reach under the per-address limit.
-		perAccount := middleware.NewBudget(10, time.Hour, d.Now)
-		overall := middleware.NewBudget(500, time.Hour, d.Now)
+		// 10 failures an hour per address and account, 100 per account from
+		// anywhere. The all-accounts cap is only a backstop for spraying across
+		// many emails, so it is set well above what a few addresses can reach
+		// under the per-address limit.
+		perAccount := middleware.NewBudget(10, 100, time.Hour, d.Now)
+		overall := middleware.NewBudget(500, 500, time.Hour, d.Now)
 		const overallKey = "all"
 		app.Post("/login", limit, func(c *fiber.Ctx) error {
 			email := c.FormValue("email")
 			key := middleware.AccountKey(email)
+			client := middleware.ClientKey(c)
 			tooMany := fiber.NewError(fiber.StatusTooManyRequests, "Too many failed logins. Try again in an hour.")
-			if !perAccount.Take(key) {
+			if !perAccount.Take(client, key) {
 				return tooMany
 			}
-			if !overall.Take(overallKey) {
-				perAccount.Refund(key)
+			if !overall.Take(overallKey, overallKey) {
+				perAccount.Refund(client, key)
 				return tooMany
 			}
 
@@ -55,8 +56,8 @@ func init() {
 			if err != nil {
 				return err
 			}
-			perAccount.Refund(key)
-			overall.Refund(overallKey)
+			perAccount.Refund(client, key)
+			overall.Refund(overallKey, overallKey)
 			// Replace, don't accumulate, this browser's session.
 			if err := d.Auth.DeleteSession(c.UserContext(), c.Cookies(middleware.CookieName)); err != nil {
 				return err

@@ -16,9 +16,10 @@ func init() {
 	Register(func(app fiber.Router, d Deps) {
 		// Whose account this is comes from the session, never from the form.
 		// Guessing the current password from a stolen session is capped per user.
-		guesses := middleware.NewBudget(10, time.Hour, d.Now)
+		guesses := middleware.NewBudget(10, 10, time.Hour, d.Now)
 
 		page := func(c *fiber.Ctx, data views.AccountData) (err error) {
+			data.Shared = middleware.UserID(c) == auth.DemoUserID
 			if data.Email, err = d.Auth.Email(c.UserContext(), middleware.UserID(c)); err != nil {
 				return err
 			}
@@ -29,13 +30,16 @@ func init() {
 
 		app.Post("/account", func(c *fiber.Ctx) error {
 			userID := middleware.UserID(c)
+			if userID == auth.DemoUserID {
+				return fiber.NewError(fiber.StatusForbidden, "The demo account's password can't be changed.")
+			}
 			key := userID.String()
-			if !guesses.Take(key) {
+			if !guesses.Take(key, key) {
 				return fiber.NewError(fiber.StatusTooManyRequests, "Too many tries. Try again in an hour.")
 			}
 			current, next := c.FormValue("current_password"), c.FormValue("new_password")
 			refuse := func(message string) error {
-				guesses.Refund(key) // only a wrong current password counts as a guess
+				guesses.Refund(key, key) // only a wrong current password counts as a guess
 				c.Status(fiber.StatusUnprocessableEntity)
 				return page(c, views.AccountData{Error: message})
 			}
@@ -53,7 +57,7 @@ func init() {
 			if err != nil {
 				return err
 			}
-			guesses.Refund(key)
+			guesses.Refund(key, key)
 			return page(c, views.AccountData{Message: "Password changed."})
 		})
 	})

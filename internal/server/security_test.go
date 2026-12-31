@@ -61,38 +61,59 @@ func TestLoginLimitCoversAnIPv6Block(t *testing.T) {
 	}
 }
 
-// One account can only be guessed at so many times, from anywhere. This also
-// means someone who knows the email can lock that account for an hour; that is
-// the accepted cost (see DECISIONS.md).
-func TestFailedLoginsAreCappedPerAccount(t *testing.T) {
+// Ten failures lock out the address that made them, not the account's owner.
+// Before: the cap was per account, so anyone who knew the email could lock it.
+func TestFailedLoginsLockOutOnlyTheAddressThatFailed(t *testing.T) {
 	try, tryEmail, later := loginAs(t)
-	// Successful logins don't use up the allowance.
-	for i := range 5 {
-		if got := try(fmt.Sprintf("10.9.0.%d", i), true); got != 303 {
-			t.Fatalf("good login: %d", got)
-		}
-	}
 	for i := range 10 {
-		if got := try(fmt.Sprintf("10.0.%d.1", i), false); got != 422 {
+		if got := try("10.0.0.1", false); got != 422 {
 			t.Fatalf("try %d: %d", i, got)
 		}
 	}
+	later(5 * time.Minute) // past the per-address request limit
 	for _, good := range []bool{false, true} {
-		if got := try("10.1.0.1", good); got != 429 {
-			t.Errorf("over the cap, good=%v: %d", good, got)
+		if got := try("10.0.0.1", good); got != 429 {
+			t.Errorf("the failing address, good=%v: %d", good, got)
 		}
 	}
 	// Letter case and spaces are the same account.
-	if got := tryEmail("10.1.0.2", " A@B.co ", true); got != 429 {
+	if got := tryEmail("10.0.0.1", " A@B.co ", true); got != 429 {
 		t.Errorf("same account, other spelling: %d", got)
 	}
-	// Another account is not affected.
-	if got := tryEmail("10.1.0.3", "c@d.co", true); got != 303 {
-		t.Errorf("another account: %d", got)
+	if got := try("10.1.0.1", true); got != 303 {
+		t.Errorf("the owner from another address: %d", got)
 	}
 	later(time.Hour)
-	if got := try("10.1.0.1", true); got != 303 {
+	if got := try("10.0.0.1", true); got != 303 {
 		t.Errorf("after an hour: %d", got)
+	}
+}
+
+// Guessing spread over many addresses is still capped, and an address that is
+// already refused doesn't add to that cap.
+func TestFailedLoginsAreCappedPerAccountAcrossAddresses(t *testing.T) {
+	try, tryEmail, later := loginAs(t)
+	for i := range 10 {
+		try("10.0.0.1", false)
+		if i == 9 {
+			later(5 * time.Minute)
+		}
+	}
+	for range 10 {
+		if got := try("10.0.0.1", false); got != 429 {
+			t.Fatalf("refused address: %d", got)
+		}
+	}
+	for i := range 90 { // 100 counted failures in all
+		if got := try(fmt.Sprintf("10.4.%d.1", i), false); got != 422 {
+			t.Fatalf("address %d: %d", i, got)
+		}
+	}
+	if got := try("10.5.0.1", true); got != 429 {
+		t.Errorf("over the account cap: %d", got)
+	}
+	if got := tryEmail("10.5.0.2", "c@d.co", true); got != 303 {
+		t.Errorf("another account: %d", got)
 	}
 }
 

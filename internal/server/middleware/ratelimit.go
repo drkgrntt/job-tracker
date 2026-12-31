@@ -14,7 +14,7 @@ import (
 func RateLimit(max int, window time.Duration, now func() time.Time) fiber.Handler {
 	l := &windowLimiter{max: max, window: window, hits: map[string]*hitWindow{}}
 	return func(c *fiber.Ctx) error {
-		if !l.allow(clientKey(c), now()) {
+		if !l.allow(ClientKey(c), now()) {
 			return fiber.NewError(fiber.StatusTooManyRequests, "Too many tries. Wait a few minutes and try again.")
 		}
 		return c.Next()
@@ -67,24 +67,34 @@ func (l *windowLimiter) refund(key string) {
 	}
 }
 
-// Budget caps failures per key, for guessing spread across many addresses. Use
-// one key per account to protect that account, and a single fixed key as a
-// backstop across all accounts.
+// Budget caps failed logins two ways: a tight cap on one client against one
+// account, so someone who knows an email can't lock its owner out from elsewhere,
+// and a wide cap on the account for guessing spread across many addresses.
 type Budget struct {
-	l   windowLimiter
-	now func() time.Time
+	perPair, perKey windowLimiter
+	now             func() time.Time
 }
 
-func NewBudget(max int, window time.Duration, now func() time.Time) *Budget {
-	return &Budget{l: windowLimiter{max: max, window: window, hits: map[string]*hitWindow{}}, now: now}
+func NewBudget(perPair, perKey int, window time.Duration, now func() time.Time) *Budget {
+	limiter := func(max int) windowLimiter {
+		return windowLimiter{max: max, window: window, hits: map[string]*hitWindow{}}
+	}
+	return &Budget{perPair: limiter(perPair), perKey: limiter(perKey), now: now}
 }
 
 // Take counts an attempt before it is made, so a burst can't slip past the cap.
-// It reports false when none are left for that key.
-func (b *Budget) Take(key string) bool { return b.l.allow(key, b.now()) }
+// It reports false when this client or the account has none left. A client that
+// is already refused doesn't use up the account's allowance.
+func (b *Budget) Take(client, key string) bool {
+	now := b.now()
+	return b.perPair.allow(client+"|"+key, now) && b.perKey.allow(key, now)
+}
 
 // Refund returns an attempt that turned out to be good.
-func (b *Budget) Refund(key string) { b.l.refund(key) }
+func (b *Budget) Refund(client, key string) {
+	b.perPair.refund(client + "|" + key)
+	b.perKey.refund(key)
+}
 
 // AccountKey is the budget key for a login email: case and outer spaces don't
 // matter, and a huge value can't be used to fill memory.
@@ -96,13 +106,13 @@ func AccountKey(email string) string {
 	return "acct:" + k
 }
 
-// clientKey identifies the visitor for rate limiting. Production traffic arrives
+// ClientKey identifies the visitor for rate limiting. Production traffic arrives
 // through the Cloudflare tunnel, which sets CF-Connecting-IP and overwrites any
 // value the visitor sent; the server only listens on loopback, so nothing else
 // can reach it. X-Real-IP (set by nginx) is the fallback for local runs and
 // for any host still behind nginx. The socket address alone would always be the
 // proxy's.
-func clientKey(c *fiber.Ctx) string {
+func ClientKey(c *fiber.Ctx) string {
 	ip := ""
 	if a, err := netip.ParseAddr(strings.TrimSpace(c.Get("CF-Connecting-IP"))); err == nil {
 		ip = a.String()

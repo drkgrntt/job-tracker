@@ -5,25 +5,30 @@ type AccountData struct {
 	Email   string
 	Message string
 	Error   string
+	Shared  bool // the demo login: no password form
 }
 
 templ Account(d AccountData) {
 	@Layout("Account", "/account") {
 		@PageHeader("Account")
 		<p class="muted">Signed in as { d.Email }.</p>
-		<h2>Change password</h2>
-		<div class="form">
-			<p class="muted">Changing it signs you out of your other browsers. API tokens keep working.</p>
-			@ErrorMessage(d.Error)
-			if d.Message != "" {
-				<p role="status">{ d.Message }</p>
-			}
-			<form method="post" action="/account" class="form">
-				@FormField("Current password", "current_password", "password", "", templ.Attributes{"required": true, "autocomplete": "current-password"})
-				@FormField("New password", "new_password", "password", "", templ.Attributes{"required": true, "autocomplete": "new-password", "minlength": "8", "maxlength": "72"})
-				@FormField("New password again", "confirm_password", "password", "", templ.Attributes{"required": true, "autocomplete": "new-password", "minlength": "8", "maxlength": "72"})
-				<div class="actions"><button type="submit">Change password</button></div>
-			</form>
-		</div>
+		if d.Shared {
+			<p>This is a shared demo account, so its password can't be changed.</p>
+		} else {
+			<h2>Change password</h2>
+			<div class="form">
+				<p class="muted">Changing it signs you out of your other browsers. API tokens keep working.</p>
+				@ErrorMessage(d.Error)
+				if d.Message != "" {
+					<p role="status">{ d.Message }</p>
+				}
+				<form method="post" action="/account" class="form">
+					@FormField("Current password", "current_password", "password", "", templ.Attributes{"required": true, "autocomplete": "current-password"})
+					@FormField("New password", "new_password", "password", "", templ.Attributes{"required": true, "autocomplete": "new-password", "minlength": "8", "maxlength": "72"})
+					@FormField("New password again", "confirm_password", "password", "", templ.Attributes{"required": true, "autocomplete": "new-password", "minlength": "8", "maxlength": "72"})
+					<div class="actions"><button type="submit">Change password</button></div>
+				</form>
+			</div>
+		}
 	}
 }
