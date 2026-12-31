@@ -3,6 +3,7 @@ package controllers
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -29,9 +30,8 @@ func init() {
 
 		limit := middleware.RateLimit(10, 5*time.Minute, d.Now)
 		// 10 failures an hour per address and account, 100 per account from
-		// anywhere. The all-accounts cap is only a backstop for spraying across
-		// many emails, so it is set well above what a few addresses can reach
-		// under the per-address limit.
+		// anywhere. Failures across all accounts are only logged: refusing on
+		// them would let a stranger lock everyone out.
 		perAccount := middleware.NewBudget(10, 100, time.Hour, d.Now)
 		overall := middleware.NewBudget(500, 500, time.Hour, d.Now)
 		const overallKey = "all"
@@ -44,8 +44,7 @@ func init() {
 				return tooMany
 			}
 			if !overall.Take(overallKey, overallKey) {
-				perAccount.Refund(client, key)
-				return tooMany
+				slog.Warn("over 500 failed logins in an hour across all accounts")
 			}
 
 			userID, err := d.Auth.Authenticate(c.UserContext(), email, c.FormValue("password"))

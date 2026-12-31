@@ -214,14 +214,14 @@ func TestChangePassword(t *testing.T) {
 	}
 
 	// Refused changes leave the password and every session alone.
-	if err := s.ChangePassword(ctx, id, here, "wrong-password", "new-password-1"); !errors.Is(err, auth.ErrWrongPassword) {
+	if err := s.ChangePassword(ctx, id, "wrong-password", "new-password-1"); !errors.Is(err, auth.ErrWrongPassword) {
 		t.Errorf("wrong current password: %v", err)
 	}
-	if err := s.ChangePassword(ctx, id, here, strings.Repeat("x", 73), "new-password-1"); !errors.Is(err, auth.ErrWrongPassword) {
+	if err := s.ChangePassword(ctx, id, strings.Repeat("x", 73), "new-password-1"); !errors.Is(err, auth.ErrWrongPassword) {
 		t.Errorf("over-long current password: %v", err)
 	}
 	for name, next := range map[string]string{"short": "short", "long": strings.Repeat("x", 73), "same": old} {
-		err := s.ChangePassword(ctx, id, here, old, next)
+		err := s.ChangePassword(ctx, id, old, next)
 		if _, ok := apperr.Message(err); !ok {
 			t.Errorf("%s new password should be invalid, got %v", name, err)
 		}
@@ -230,17 +230,15 @@ func TestChangePassword(t *testing.T) {
 		t.Fatal("a refused change altered the account")
 	}
 
-	if err := s.ChangePassword(ctx, id, here, old, "new-password-1"); err != nil {
+	if err := s.ChangePassword(ctx, id, old, "new-password-1"); err != nil {
 		t.Fatal(err)
 	}
 	if !loginWorks("a@b.co", "new-password-1") || loginWorks("a@b.co", old) {
 		t.Error("the password did not change")
 	}
-	if !live(here) {
-		t.Error("the browser that changed the password was signed out")
-	}
-	if live(elsewhere) {
-		t.Error("another browser's session survived the change")
+	// Every session ends, the changing browser's too; the page signs it in again.
+	if live(here) || live(elsewhere) {
+		t.Error("a session survived the change")
 	}
 	if !live(theirs) || !loginWorks("c@d.co", "other-password-1") {
 		t.Error("changing one password touched another account")

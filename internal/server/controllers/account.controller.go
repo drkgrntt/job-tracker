@@ -31,7 +31,7 @@ func init() {
 		app.Post("/account", func(c *fiber.Ctx) error {
 			userID := middleware.UserID(c)
 			if userID == auth.DemoUserID {
-				return fiber.NewError(fiber.StatusForbidden, "The demo account's password can't be changed.")
+				return fiber.NewError(fiber.StatusForbidden, auth.DemoPasswordMessage)
 			}
 			key := userID.String()
 			if !guesses.Take(key, key) {
@@ -46,7 +46,7 @@ func init() {
 			if next != c.FormValue("confirm_password") {
 				return refuse("The new passwords do not match.")
 			}
-			err := d.Auth.ChangePassword(c.UserContext(), userID, c.Cookies(middleware.CookieName), current, next)
+			err := d.Auth.ChangePassword(c.UserContext(), userID, current, next)
 			if errors.Is(err, auth.ErrWrongPassword) {
 				c.Status(fiber.StatusUnprocessableEntity)
 				return page(c, views.AccountData{Error: "The current password is wrong."})
@@ -58,6 +58,12 @@ func init() {
 				return err
 			}
 			guesses.Refund(key, key)
+			// Every session is gone, a copied cookie's too. Sign this browser back in.
+			token, err := d.Auth.CreateSession(c.UserContext(), userID, d.Now())
+			if err != nil {
+				return err
+			}
+			middleware.SetSessionCookie(c, token, d.SecureCookies)
 			return page(c, views.AccountData{Message: "Password changed."})
 		})
 	})

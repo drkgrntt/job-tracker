@@ -157,6 +157,10 @@ func AddPDF(ctx context.Context, db *sql.DB, applicationID uuid.UUID, filename s
 	if err != nil {
 		return PDF{}, err
 	}
+	// The demo login is shared, so it can't be used to host files.
+	if userID == userctx.DemoUserID {
+		return PDF{}, apperr.Invalid("The demo account can't upload files.")
+	}
 	filename, err = field.Required("File name", filename, field.Short)
 	if err != nil {
 		return PDF{}, err

@@ -15,6 +15,7 @@ type TokensData struct {
 	CanWrite bool
 	Created  string
 	Error    string
+	Demo     bool // the shared demo login, which can't make or revoke tokens
 }
 
 // tokenExpiry says when a token stops working. Tokens made before expiry
@@ -68,23 +69,27 @@ templ Tokens(d TokensData) {
 								}
 							</p>
 						</div>
-						if t.RevokedAt == nil {
+						if t.RevokedAt == nil && !d.Demo {
 							<a href={ templ.SafeURL(path("tokens", t.ID) + "/revoke") }>Revoke</a>
-						} else {
+						} else if t.RevokedAt != nil {
 							<span class="muted">Revoked</span>
 						}
 					</li>
 				}
 			</ul>
 		}
-		<h2>New token</h2>
-		<form method="post" action="/tokens" class="form">
-			@FormField("Name", "name", "text", d.Name, templ.Attributes{"required": true, "maxlength": "100"})
-			<div>
-				<label><input type="checkbox" name="can_write" value="1" checked?={ d.CanWrite }/> Allow changes</label>
-			</div>
-			<div class="actions"><button type="submit">Create token</button></div>
-		</form>
+		if d.Demo {
+			<p>The demo account can't make or revoke API tokens.</p>
+		} else {
+			<h2>New token</h2>
+			<form method="post" action="/tokens" class="form">
+				@FormField("Name", "name", "text", d.Name, templ.Attributes{"required": true, "maxlength": "100"})
+				<div>
+					<label><input type="checkbox" name="can_write" value="1" checked?={ d.CanWrite }/> Allow changes</label>
+				</div>
+				<div class="actions"><button type="submit">Create token</button></div>
+			</form>
+		}
 	}
 }
 

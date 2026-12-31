@@ -33,7 +33,12 @@ func TestChangePasswordFromTheAccountPage(t *testing.T) {
 	if strings.Contains(body, "new-password-1") {
 		t.Error("the new password was echoed into the page")
 	}
-	a.get("/") // the browser that changed it stays signed in
+	fresh := cookieFrom(res) // the browser that changed it stays signed in
+	if fresh == nil {
+		t.Fatal("the browser that changed it got no new cookie")
+	}
+	a.cookie = fresh.Value
+	a.get("/")
 	if res, _ := do(t, app, "GET", "/", opts{cookie: other.cookie}); res.StatusCode != 303 {
 		t.Errorf("another session survived: %d", res.StatusCode)
 	}

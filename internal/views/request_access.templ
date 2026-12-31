@@ -7,7 +7,7 @@ templ RequestAccess(action, siteKey string) {
 	@document("Request access") {
 		<main class="page page-narrow">
 			<h1>Request access</h1>
-			<p class="muted">Tell me who you are and what you'd use it for.</p>
+			<p class="muted">Tell me who you are and leave a short note.</p>
 			<form method="post" action={ templ.SafeURL(action) } class="form">
 				<div class="field">
 					<label for="name">Name</label>
@@ -18,7 +18,7 @@ templ RequestAccess(action, siteKey string) {
 					<input id="email" name="email" type="email" required maxlength="254" autocomplete="email"/>
 				</div>
 				<div class="field">
-					<label for="when">What would you use it for?</label>
+					<label for="when">Message or notes</label>
 					<textarea id="when" name="when" rows="5" required maxlength="2000"></textarea>
 				</div>
 				<input name="service" type="hidden" value="job tracker"/>

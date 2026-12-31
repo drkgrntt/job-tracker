@@ -58,12 +58,18 @@ func hash(secret string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// errDemo keeps the shared demo login from making or revoking tokens.
+var errDemo = apperr.Invalid("The demo account can't make or revoke API tokens.")
+
 // Create makes a token that expires Lifetime after now, and returns it. This is
 // the only time it can be read.
 func Create(ctx context.Context, db *sql.DB, name string, canWrite bool, now time.Time) (string, error) {
 	userID, err := userctx.From(ctx)
 	if err != nil {
 		return "", err
+	}
+	if userID == userctx.DemoUserID {
+		return "", errDemo
 	}
 	name = strings.TrimSpace(name)
 	switch {
@@ -137,6 +143,9 @@ func Revoke(ctx context.Context, db *sql.DB, id uuid.UUID, now time.Time) error 
 	userID, err := userctx.From(ctx)
 	if err != nil {
 		return err
+	}
+	if userID == userctx.DemoUserID {
+		return errDemo
 	}
 	res, err := db.ExecContext(ctx,
 		`UPDATE api_tokens SET revoked_at = COALESCE(revoked_at, $2) WHERE id = $1 AND user_id = $3`, id, now, userID)

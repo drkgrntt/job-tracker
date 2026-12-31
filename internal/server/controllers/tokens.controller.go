@@ -4,6 +4,8 @@ import (
 	"github.com/gofiber/fiber/v2"
 
 	"job-tracker/internal/apitokens"
+	"job-tracker/internal/auth"
+	"job-tracker/internal/server/middleware"
 	"job-tracker/internal/views"
 )
 
@@ -16,6 +18,7 @@ func init() {
 			}
 			data.Location = zone(c, d)
 			data.Now = d.Now()
+			data.Demo = middleware.UserID(c) == auth.DemoUserID
 			return Render(c, views.Tokens(data))
 		}
 

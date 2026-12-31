@@ -11,7 +11,7 @@ cp .env.example .env          # then set DB_PASSWORD and TIMEZONE
 make docker-run               # local Postgres on port 5434
 go run ./cmd/createuser -email you@example.com   # once per person; refuses an email that already exists
 # go run ./cmd/createuser -email you@example.com -reset   # new password for an existing account (signs them out, revokes their tokens)
-# Signed-in users change their own password on the Account page under Settings (ends their other sessions, keeps API tokens).
+# Signed-in users change their own password on the Account page under Settings (signs out every other session, keeps API tokens).
 make run                      # http://localhost:8092
 ```
 

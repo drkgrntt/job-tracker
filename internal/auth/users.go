@@ -65,6 +65,9 @@ var ErrUserExists = errors.New("an account with that email already exists")
 // ErrNoSuchUser means there is no account with that email to reset.
 var ErrNoSuchUser = errors.New("no account with that email")
 
+// DemoPasswordMessage is why the demo account keeps its password.
+const DemoPasswordMessage = "The demo account's password can't be changed."
+
 // ErrWrongPassword means the current password given to ChangePassword is wrong.
 var ErrWrongPassword = errors.New("the current password is wrong")
 
@@ -143,10 +146,14 @@ func (s *Service) ResetUser(ctx context.Context, email, password string) (uuid.U
 }
 
 // ChangePassword is a signed-in user changing their own password. It needs the
-// current password, refuses a new one that is the same, and ends that user's
-// other sessions; the session holding keepToken stays. API tokens are left
-// alone, unlike ResetUser: this is the owner's own choice, not a recovery.
-func (s *Service) ChangePassword(ctx context.Context, userID uuid.UUID, keepToken, current, next string) error {
+// current password, refuses a new one that is the same, and ends all of that
+// user's sessions, so the caller signs this browser in again. API tokens are
+// left alone, unlike ResetUser: this is the owner's own choice, not a recovery.
+func (s *Service) ChangePassword(ctx context.Context, userID uuid.UUID, current, next string) error {
+	// The demo login is shared. ResetUser, the operator's command, still works.
+	if userID == DemoUserID {
+		return apperr.Invalid(DemoPasswordMessage)
+	}
 	var hash []byte
 	err := s.db.QueryRowContext(ctx, `SELECT password_hash FROM users WHERE id = $1`, userID).Scan(&hash)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -174,12 +181,8 @@ func (s *Service) ChangePassword(ctx context.Context, userID uuid.UUID, keepToke
 		`UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1`, userID, newHash); err != nil {
 		return fmt.Errorf("change password: %w", err)
 	}
-	keep := hashToken(keepToken)
-	if _, err := tx.ExecContext(ctx, `
-		DELETE FROM sessions
-		WHERE user_id = $1 AND token_hash <> $2 AND previous_token_hash IS DISTINCT FROM $2`,
-		userID, keep); err != nil {
-		return fmt.Errorf("end other sessions: %w", err)
+	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = $1`, userID); err != nil {
+		return fmt.Errorf("end sessions: %w", err)
 	}
 	return tx.Commit()
 }
