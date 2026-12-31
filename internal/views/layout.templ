@@ -2,6 +2,9 @@ package views
 
 import "job-tracker/web"
 
+// FeedbackOn shows the Feedback link. Set once, when the app is built.
+var FeedbackOn bool
+
 type navItem struct{ Path, Label string }
 
 var navItems = []navItem{
@@ -48,6 +51,9 @@ templ navLinks(active string) {
 		} else {
 			<a href={ templ.SafeURL(item.Path) }>{ item.Label }</a>
 		}
+	}
+	if FeedbackOn {
+		<a href="/feedback">Feedback</a>
 	}
 }
 
