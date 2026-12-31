@@ -53,15 +53,19 @@ templ Tokens(d TokensData) {
 				for _, t := range d.Tokens {
 					<li class="item">
 						<div class="item-body">
-							<span>{ t.Name }</span>
-							<p class="muted">
+							<strong>{ t.Name }</strong>
+							<p class="muted meta">
 								if t.CanWrite {
-									Read and write
+									<span>Read and write</span>
 								} else {
-									Read only
+									<span>Read only</span>
 								}
-								· last used { tokenTime(t.LastUsedAt, d.Location) }
-								· { tokenExpiry(t.ExpiresAt, d.Now, d.Location) }
+								<span>last used { tokenTime(t.LastUsedAt, d.Location) }</span>
+								if expired(t.ExpiresAt, d.Now) && t.RevokedAt == nil {
+									<strong class="overdue">{ tokenExpiry(t.ExpiresAt, d.Now, d.Location) }</strong>
+								} else {
+									<span>{ tokenExpiry(t.ExpiresAt, d.Now, d.Location) }</span>
+								}
 							</p>
 						</div>
 						if t.RevokedAt == nil {

@@ -26,12 +26,17 @@ templ Wins(p WinsPage) {
 			<a class="button" href="/wins/new">New win</a>
 		}
 		<p class="muted">Things you got done that you can point to in a cover letter or an interview. Tag each with the skills it shows.</p>
-		<p class="muted">
+		<div class="filters">
 			for _, s := range p.Skills {
-				<a href={ templ.SafeURL("/wins?skill=" + url.QueryEscape(s.Skill)) }>{ s.Skill }</a>
-				{ " " }
+				<a
+					href={ templ.SafeURL("/wins?skill=" + url.QueryEscape(s.Skill)) }
+					class="button button-quiet"
+					if p.Skill == s.Skill {
+						aria-current="true"
+					}
+				>{ s.Skill }</a>
 			}
-		</p>
+		</div>
 		<form class="search" method="get" action="/wins" role="search">
 			<input type="search" name="q" value={ p.Query } aria-label="Search" placeholder="Search"/>
 			<input type="text" name="skill" value={ p.Skill } aria-label="Skill" placeholder="Skill tag"/>
@@ -39,6 +44,8 @@ templ Wins(p WinsPage) {
 		</form>
 		if len(p.List) == 0 {
 			@EmptyState("No wins to show.")
+		} else if !p.More {
+			<p class="muted total">{ plural(len(p.List), "win") }</p>
 		}
 		<ul class="items">
 			for _, w := range p.List {
@@ -48,11 +55,11 @@ templ Wins(p WinsPage) {
 						if w.Story != "" {
 							<p class="text">{ w.Story }</p>
 						}
-						<p class="muted">
+						<p class="muted meta">
 							if w.Job != "" {
-								{ w.Job } ·
+								<span>{ w.Job }</span>
 							}
-							{ strings.Join(w.Skills, ", ") }
+							<span>{ strings.Join(w.Skills, ", ") }</span>
 						</p>
 					</div>
 				</li>
@@ -86,6 +93,9 @@ templ Jobs(list []wins.PastJob, query string, more bool) {
 		if len(list) == 0 {
 			@EmptyState("No past jobs to show.")
 		} else {
+			if !more {
+				<p class="muted total">{ plural(len(list), "past job") }</p>
+			}
 			<ul class="link-list">
 				for _, j := range list {
 					<li><a href={ link("jobs", j.ID) }>{ j.Employer }</a></li>
@@ -117,15 +127,15 @@ templ JobShow(j wins.PastJob, list []wins.Win) {
 		</dl>
 		if j.Pros != "" {
 			<h2>Pros</h2>
-			<p class="text">{ j.Pros }</p>
+			<p class="text panel">{ j.Pros }</p>
 		}
 		if j.Cons != "" {
 			<h2>Cons</h2>
-			<p class="text">{ j.Cons }</p>
+			<p class="text panel">{ j.Cons }</p>
 		}
 		if j.Notes != "" {
 			<h2>Notes</h2>
-			<p class="text">{ j.Notes }</p>
+			<p class="text panel">{ j.Notes }</p>
 		}
 		<h2>Wins</h2>
 		<p><a href={ templ.SafeURL("/wins/new?past_job_id=" + j.ID.String()) }>Add a win from this job</a></p>

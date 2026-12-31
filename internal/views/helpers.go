@@ -3,10 +3,12 @@ package views
 import (
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/a-h/templ"
 	"github.com/google/uuid"
 
+	"job-tracker/internal/applications"
 	"job-tracker/internal/documents"
 )
 
@@ -59,3 +61,48 @@ func draftDocument(draft *documents.Input) documents.Input {
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }
+
+// closed is true for the statuses that end an application.
+func closed(status string) bool { return status == "rejected" || status == "withdrawn" }
+
+// stageClass dims an empty status, sets the closed ones apart and marks where
+// the open path ends.
+func stageClass(status string, count int) string {
+	var c []string
+	if count == 0 {
+		c = append(c, "stage-empty")
+	}
+	if closed(status) {
+		c = append(c, "path-closed")
+	}
+	if status == "offer" {
+		c = append(c, "path-end")
+	}
+	return strings.Join(c, " ")
+}
+
+// searchSummary adds up the status counts of the search being shown.
+func searchSummary(counts map[string]int) string {
+	var all, open int
+	for status, n := range counts {
+		all += n
+		if !closed(status) {
+			open += n
+		}
+	}
+	return plural(all, "application") + ", " + itoa(open) + " open"
+}
+
+func plural(n int, word string) string {
+	if n != 1 {
+		word += "s"
+	}
+	return itoa(n) + " " + word
+}
+
+// late is true for a follow-up date that has passed and still matters.
+func late(p ApplicationsPage, a applications.Application) bool {
+	return p.Search.Active && !closed(a.Status) && !a.FollowUpOn.IsZero() && a.FollowUpOn.Before(p.Today)
+}
+
+func expired(t *time.Time, now time.Time) bool { return t != nil && !now.Before(*t) }
