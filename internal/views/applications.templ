@@ -6,19 +6,18 @@ import (
 
 	"github.com/google/uuid"
 
-
-		"job-tracker/internal/applications"
+	"job-tracker/internal/applications"
 	"job-tracker/internal/dates"
-		"job-tracker/internal/documents"
+	"job-tracker/internal/documents"
 	"job-tracker/internal/searches"
 )
 
 type ApplicationForm struct {
 	Company, Role, ListingURL, ListingText string
 	AppliedOn, PayNote, Notes              string
-		ResumeDocURL                           string
+	ResumeDocURL                           string
 	FollowUpOn, Contact, Priority          string
-	Status                                  string // new applications only
+	Status                                 string // new applications only
 	// Today is offered as the applied date once a new application is "applied".
 	Today string
 	// ListingLocked means a snapshot is saved, so it is shown but not editable.
@@ -30,13 +29,13 @@ type ApplicationsPage struct {
 	List     []applications.Application
 	Counts   map[string]int
 	Query    string
-		Status   string
+	Status   string
 	Priority string
 	Sort     string
 	More     bool
 	Location *time.Location
 	// Due is what needs a follow-up within a week, and Today is the day it is judged by.
-		Due   []applications.Application
+	Due   []applications.Application
 	Today dates.Date
 	// Search is the one being shown. Active is the one new applications go into.
 	Search searches.Search
@@ -45,47 +44,53 @@ type ApplicationsPage struct {
 
 templ Applications(p ApplicationsPage) {
 	@Layout("Applications", "/") {
-				@PageHeader("Applications") {
+		@PageHeader("Applications") {
 			<a class="button" href="/applications/new">New application</a>
 		}
 		<p class="muted">Every job you have saved or applied to in the active search, with where each one stands.</p>
-		<p class="muted">
-			Search: <strong>{ p.Search.Name }</strong>
-			if !p.Search.Active {
-				{ " (closed " + day(*p.Search.EndedAt, p.Location) + ")" }
-			}
-			· <a href="/searches">All searches</a>
-		</p>
+		<div class="section-head">
+			<p class="muted meta">
+				<span>
+					Search: <strong>{ p.Search.Name }</strong>
+					if !p.Search.Active {
+						{ " (closed " + day(*p.Search.EndedAt, p.Location) + ")" }
+					}
+				</span>
+				<a href="/searches">All searches</a>
+			</p>
+			<p class="muted">{ searchSummary(p.Counts) }</p>
+		</div>
 		if !p.Search.Active {
 			<p class="notice">This search is closed. New applications go into <a href="/">{ p.Active.Name }</a>.</p>
 		}
-				if len(p.Due) > 0 {
+		if len(p.Due) > 0 {
 			<section class="due" aria-label="Follow-ups due">
 				<h2>Follow up</h2>
-				<ul>
+				<ul class="items">
 					for _, a := range p.Due {
-						<li>
+						<li class="item">
 							<a href={ link("applications", a.ID) }>{ a.Company }</a>
-							<span class="muted">
-								{ a.FollowUpOn.String() }
-								if a.FollowUpOn.Before(p.Today) {
-									{ " (late)" }
-								}
+							<p class="muted meta">
 								if a.Contact != "" {
-									{ " · " + a.Contact }
+									<span>{ a.Contact }</span>
 								}
-							</span>
+								if a.FollowUpOn.Before(p.Today) {
+									<strong class="overdue">{ a.FollowUpOn.String() + " (late)" }</strong>
+								} else {
+									<span>{ a.FollowUpOn.String() }</span>
+								}
+							</p>
 						</li>
 					}
 				</ul>
 			</section>
 		}
-		<ul class="stages">
+		<ul class="path">
 			for _, s := range applications.Statuses {
-				<li>
-										<a href={ templ.SafeURL(statusHref(p, s)) } aria-current?={ p.Status == s }>
+				<li class={ stageClass(s, p.Counts[s]) }>
+					<a href={ templ.SafeURL(statusHref(p, s)) } aria-current?={ p.Status == s }>
 						<strong>{ fmt.Sprint(p.Counts[s]) }</strong>
-						{ title(s) }
+						<span>{ title(s) }</span>
 					</a>
 				</li>
 			}
@@ -96,7 +101,7 @@ templ Applications(p ApplicationsPage) {
 			<select name="status" aria-label="Status">
 				<option value="">Any status</option>
 				for _, s := range applications.Statuses {
-										<option value={ s } selected?={ p.Status == s }>{ title(s) }</option>
+					<option value={ s } selected?={ p.Status == s }>{ title(s) }</option>
 				}
 			</select>
 			<select name="priority" aria-label="Priority">
@@ -115,23 +120,31 @@ templ Applications(p ApplicationsPage) {
 		if len(p.List) == 0 {
 			@EmptyState("No applications to show.")
 		} else {
-			@TableWrap() {
-				<thead>
-					<tr><th>Company</th><th>Role</th><th>Status</th><th>Priority</th><th>Applied</th><th>Follow up</th></tr>
-				</thead>
-				<tbody>
-					for _, a := range p.List {
-						<tr>
-							<td><a href={ link("applications", a.ID) }>{ a.Company }</a></td>
-							<td>{ a.Role }</td>
-														<td>{ title(a.Status) }</td>
-							<td>{ title(a.Priority) }</td>
-							<td>{ a.AppliedOn.String() }</td>
-							<td>{ a.FollowUpOn.String() }</td>
-						</tr>
-					}
-				</tbody>
-			}
+			<div class="stack-list">
+				@TableWrap() {
+					<thead>
+						<tr><th>Company</th><th>Role</th><th>Status</th><th>Priority</th><th>Applied</th><th>Follow up</th></tr>
+					</thead>
+					<tbody>
+						for _, a := range p.List {
+							<tr>
+								<td class="cell-name"><a href={ link("applications", a.ID) }>{ a.Company }</a></td>
+								<td class="cell-name" data-label="Role">{ a.Role }</td>
+								<td data-label="Status">{ title(a.Status) }</td>
+								<td data-label="Priority">{ title(a.Priority) }</td>
+								<td data-label="Applied">{ a.AppliedOn.String() }</td>
+								<td data-label="Follow up">
+									if late(p, a) {
+										<span class="overdue">{ a.FollowUpOn.String() }</span>
+									} else {
+										{ a.FollowUpOn.String() }
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				}
+			</div>
 		}
 		@Truncated(p.More)
 	}
@@ -165,7 +178,7 @@ templ ApplicationEdit(heading, action, cancel string, creating bool, f Applicati
 				</div>
 			}
 			@FormField("Applied on", "applied_on", "date", f.AppliedOn, appliedOnAttrs(creating, f.Today))
-						@FormField("Pay", "pay_note", "text", f.PayNote, templ.Attributes{"maxlength": "200"})
+			@FormField("Pay", "pay_note", "text", f.PayNote, templ.Attributes{"maxlength": "200"})
 			<div class="field">
 				<label for="priority">Priority</label>
 				<select id="priority" name="priority">
@@ -217,7 +230,7 @@ templ ApplicationShow(p ApplicationPage) {
 				<dt>Applied</dt>
 				<dd>{ p.App.AppliedOn.String() }</dd>
 			}
-						if p.App.Priority != "" {
+			if p.App.Priority != "" {
 				<dt>Priority</dt>
 				<dd>{ title(p.App.Priority) }</dd>
 			}
@@ -243,7 +256,7 @@ templ ApplicationShow(p ApplicationPage) {
 			}
 		</dl>
 		if p.App.Notes != "" {
-			<p class="text">{ p.App.Notes }</p>
+			<p class="text panel">{ p.App.Notes }</p>
 		}
 		<h2>Status</h2>
 		<form class="inline-form" method="post" action={ templ.SafeURL(path("applications", p.App.ID) + "/status") }>
@@ -285,7 +298,10 @@ templ ApplicationShow(p ApplicationPage) {
 					<li class="item">
 						<div class="item-body">
 							<p class="text"><a href={ link("pdfs", f.ID) }>Version { fmt.Sprint(f.Version) }: { f.Filename }</a></p>
-							<p class="muted">{ fmt.Sprintf("%d KB", (f.Size+1023)/1024) } · { f.CreatedAt.In(p.Location).Format("2006-01-02 15:04") }</p>
+							<p class="muted meta">
+								<span>{ fmt.Sprintf("%d KB", (f.Size+1023)/1024) }</span>
+								<span>{ f.CreatedAt.In(p.Location).Format("2006-01-02 15:04") }</span>
+							</p>
 						</div>
 					</li>
 				}
@@ -298,31 +314,35 @@ templ ApplicationShow(p ApplicationPage) {
 					<label for="pdf">PDF file (up to 5 MB). Saved as a new version; old versions are kept.</label>
 					<input id="pdf" name="pdf" type="file" accept="application/pdf" required/>
 				</div>
-				<div class="actions"><button type="submit">Save PDF</button></div>
+				<div class="actions"><button type="submit" class="button-quiet">Save PDF</button></div>
 			</form>
 		</details>
 		<h2>Cover letters and answers</h2>
 		if len(p.Docs) == 0 {
 			@EmptyState("Nothing written yet.")
 		}
-		for _, d := range p.Docs {
-			<section>
-				<h3>
-					if d.Kind == "answer" {
-						{ d.Title }
-					} else {
-						Cover letter
-					}
-				</h3>
-				@Markdown(d.Body)
-				<p class="muted"><a href={ templ.SafeURL(path("documents", d.ID) + "/edit") }>Edit</a></p>
-			</section>
+		if len(p.Docs) > 0 {
+			<div class="panel docs">
+				for _, d := range p.Docs {
+					<section>
+						<h3>
+							if d.Kind == "answer" {
+								{ d.Title }
+							} else {
+								Cover letter
+							}
+						</h3>
+						@Markdown(d.Body)
+						<p class="muted"><a href={ templ.SafeURL(path("documents", d.ID) + "/edit") }>Edit</a></p>
+					</section>
+				}
+			</div>
 		}
 		<details open?={ p.Draft != nil }>
 			<summary>Add a cover letter or answer</summary>
 			<form class="form" method="post" action={ templ.SafeURL(path("applications", p.App.ID) + "/documents") }>
 				@DocumentFields(draftDocument(p.Draft))
-				<div class="actions"><button type="submit">Add</button></div>
+				<div class="actions"><button type="submit" class="button-quiet">Add</button></div>
 			</form>
 		</details>
 		<h2>Listing snapshot</h2>
@@ -388,18 +408,28 @@ templ Library(p LibraryPage) {
 				@EmptyState("Nothing to show.")
 			}
 		}
-		for _, d := range p.List {
-			<section>
-				<h3>
-					if d.Kind == "answer" {
-						{ d.Title }
-					} else {
-						Cover letter
-					}
-				</h3>
-				<p class="muted"><a href={ link("applications", d.ApplicationID) }>{ d.Application }</a> · { d.Search }</p>
-				@Markdown(d.Body)
-			</section>
+		if len(p.List) > 0 {
+			if !p.More {
+				<p class="muted total">{ plural(len(p.List), "piece") }</p>
+			}
+			<div class="panel docs">
+				for _, d := range p.List {
+					<section>
+						<h3>
+							if d.Kind == "answer" {
+								{ d.Title }
+							} else {
+								Cover letter
+							}
+						</h3>
+						<p class="muted meta">
+							<a href={ link("applications", d.ApplicationID) }>{ d.Application }</a>
+							<span>{ d.Search }</span>
+						</p>
+						@Markdown(d.Body)
+					</section>
+				}
+			</div>
 		}
 		@Truncated(p.More)
 	}

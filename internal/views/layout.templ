@@ -8,15 +8,17 @@ var FeedbackOn bool
 type navItem struct{ Path, Label string }
 
 var navItems = []navItem{
-		{"/", "Applications"},
+	{"/", "Applications"},
 	{"/searches", "Searches"},
 
 	{"/library", "Writing"},
 	{"/wins", "Wins"},
 	{"/jobs", "Past jobs"},
 	{"/tokens", "Tokens"},
-	{"/account", "Account"},
 }
+
+// accountItem sits with Log out, apart from the sections.
+var accountItem = navItem{"/account", "Account"}
 
 // document is the shell shared by signed-in pages and the login page.
 templ document(title string) {
@@ -34,7 +36,7 @@ templ document(title string) {
 			<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png"/>
 			<link rel="icon" href="/static/icons/icon-192.png"/>
 			<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff"/>
-			<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1e1e22"/>
+			<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#191f20"/>
 			<script src={ web.ScriptURL } defer></script>
 			<script src="/static/js/htmx.min.js" defer></script>
 		</head>
@@ -44,13 +46,17 @@ templ document(title string) {
 	</html>
 }
 
+templ navLink(item navItem, active string) {
+	if item.Path == active {
+		<a href={ templ.SafeURL(item.Path) } aria-current="page">{ item.Label }</a>
+	} else {
+		<a href={ templ.SafeURL(item.Path) }>{ item.Label }</a>
+	}
+}
+
 templ navLinks(active string) {
 	for _, item := range navItems {
-		if item.Path == active {
-			<a href={ templ.SafeURL(item.Path) } aria-current="page">{ item.Label }</a>
-		} else {
-			<a href={ templ.SafeURL(item.Path) }>{ item.Label }</a>
-		}
+		@navLink(item, active)
 	}
 	if FeedbackOn {
 		<a href="/feedback" target="_blank" rel="noopener">Feedback</a>
@@ -69,20 +75,22 @@ templ Layout(title, active string) {
 	@document(title) {
 		<header class="topbar">
 			<a class="brand" href="/">job tracker</a>
-			<div class="wide-only">
+			<nav class="nav wide-only" aria-label="Main">
+				@navLinks(active)
+			</nav>
+			<div class="account wide-only">
+				@navLink(accountItem, active)
 				@logout()
 			</div>
 			<details class="menu">
 				<summary aria-label="Menu"><span class="menu-icon"></span></summary>
 				<nav class="menu-panel" aria-label="Main">
 					@navLinks(active)
+					@navLink(accountItem, active)
 					@logout()
 				</nav>
 			</details>
 		</header>
-		<nav class="nav wide-only" aria-label="Main">
-			@navLinks(active)
-		</nav>
 		<main class="page">
 			{ children... }
 		</main>

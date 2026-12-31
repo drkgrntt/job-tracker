@@ -14,6 +14,8 @@ Built and tested, not yet used by hand. Multi-user (the tenant is the user) adde
 
 2026-12-30: branch `ux-pass` fixes web form annoyances: "Applied on" fills with today when a new application is set to Applied, create forms autofocus, a refused cover letter or answer keeps its text, search delete asks first, past job pages link to "new win", and skill links with punctuation work. Web pages also use the browser's timezone (cookie `tz` set by `app.js`, falling back to `TIMEZONE`; MCP and jobs keep `TIMEZONE`). Built and tested, not committed or deployed; not viewed in a browser.
 
+2026-12-30: branch `design` restyles the web UI to match pipeline's new look (indigo accent, one-row header, grouped panels, a status path on the home page). `make all` passes. Not committed or deployed; not viewed in a browser.
+
 ## Needs the user
 
 - [ ] Run it locally and try it (see the README).

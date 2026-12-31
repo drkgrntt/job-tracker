@@ -21,48 +21,50 @@ templ Searches(p SearchesPage) {
 		@PageHeader("Searches")
 		@ErrorMessage(p.Message)
 		<p class="muted">A search is one round of applying. The home page shows the active one. Closed searches stay readable, and their letters and answers still show up in Writing.</p>
-		@TableWrap() {
-			<thead>
-				<tr><th>Name</th><th>State</th><th>Started</th><th>Ended</th><th>Applications</th><th></th></tr>
-			</thead>
-			<tbody>
-				for _, s := range p.List {
-					<tr>
-						<td><a href={ templ.SafeURL("/?search=" + s.ID.String()) }>{ s.Name }</a></td>
-						<td>
-							if s.Active {
-								Active
-							} else {
-								Closed
-							}
-						</td>
-						<td>{ day(s.StartedAt, p.Location) }</td>
-						<td>
-							if s.EndedAt != nil {
-								{ day(*s.EndedAt, p.Location) }
-							}
-						</td>
-						<td>{ itoa(s.Applications) }</td>
-						<td>
-														<form class="inline-form" method="post" action={ link("searches", s.ID) }>
-								<input name="name" value={ s.Name } maxlength="200" aria-label={ "Rename " + s.Name } required/>
-								<button type="submit" class="button-quiet">Rename</button>
-							</form>
-							if !s.Active {
-								<form class="inline-form" method="post" action={ templ.SafeURL(path("searches", s.ID) + "/activate") }>
-									<button type="submit" class="button-quiet" aria-label={ "Make " + s.Name + " the active search" }>Make active</button>
+		<div class="stack-list">
+			@TableWrap() {
+				<thead>
+					<tr><th>Name</th><th>State</th><th>Started</th><th>Ended</th><th class="num">Applications</th><th></th></tr>
+				</thead>
+				<tbody>
+					for _, s := range p.List {
+						<tr>
+							<td class="cell-name"><a href={ templ.SafeURL("/?search=" + s.ID.String()) }>{ s.Name }</a></td>
+							<td data-label="State">
+								if s.Active {
+									Active
+								} else {
+									Closed
+								}
+							</td>
+							<td data-label="Started">{ day(s.StartedAt, p.Location) }</td>
+							<td data-label="Ended">
+								if s.EndedAt != nil {
+									{ day(*s.EndedAt, p.Location) }
+								}
+							</td>
+							<td class="num" data-label="Applications">{ itoa(s.Applications) }</td>
+							<td class="cell-name">
+								<form class="inline-form" method="post" action={ link("searches", s.ID) }>
+									<input name="name" value={ s.Name } maxlength="200" aria-label={ "Rename " + s.Name } required/>
+									<button type="submit" class="button-quiet">Rename</button>
 								</form>
-							}
-							if s.Applications == 0 {
-								<form class="inline-form" method="post" action={ templ.SafeURL(path("searches", s.ID) + "/delete") } data-confirm={ "Delete the search " + s.Name + "?" }>
-									<button type="submit" class="button-quiet" aria-label={ "Delete " + s.Name }>Delete</button>
-								</form>
-							}
-						</td>
-					</tr>
-				}
-			</tbody>
-		}
+								if !s.Active {
+									<form class="inline-form" method="post" action={ templ.SafeURL(path("searches", s.ID) + "/activate") }>
+										<button type="submit" class="button-quiet" aria-label={ "Make " + s.Name + " the active search" }>Make active</button>
+									</form>
+								}
+								if s.Applications == 0 {
+									<form class="inline-form" method="post" action={ templ.SafeURL(path("searches", s.ID) + "/delete") } data-confirm={ "Delete the search " + s.Name + "?" }>
+										<button type="submit" class="button-quiet" aria-label={ "Delete " + s.Name }>Delete</button>
+									</form>
+								}
+							</td>
+						</tr>
+					}
+				</tbody>
+			}
+		</div>
 		<h2>Start a new search</h2>
 		<p class="muted">This closes the active search. Nothing is deleted, and new applications go into the new one. Started one by mistake? Use Make active on the old one, or Delete on the empty new one.</p>
 		<form class="form" method="post" action="/searches">
