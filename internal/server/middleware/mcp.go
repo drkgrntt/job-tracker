@@ -15,9 +15,6 @@ const MCPPath = "/mcp"
 // and the handler checks it. curl sends no Origin.
 const UploadPrefix = "/upload/"
 
-// OriginMatches reports whether a request's Origin header is the app's own.
-func OriginMatches(baseURL, header string) bool { return httpx.OriginMatches(baseURL, header) }
-
 // FailureLimiter blocks a client after max failures in a window.
 type FailureLimiter = httpx.FailureLimiter
 
