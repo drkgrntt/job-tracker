@@ -54,7 +54,7 @@ templ Searches(p SearchesPage) {
 								</form>
 							}
 							if s.Applications == 0 {
-								<form class="inline-form" method="post" action={ templ.SafeURL(path("searches", s.ID) + "/delete") }>
+								<form class="inline-form" method="post" action={ templ.SafeURL(path("searches", s.ID) + "/delete") } data-confirm={ "Delete the search " + s.Name + "?" }>
 									<button type="submit" class="button-quiet" aria-label={ "Delete " + s.Name }>Delete</button>
 								</form>
 							}

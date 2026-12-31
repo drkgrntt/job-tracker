@@ -1,6 +1,7 @@
 package views
 
 import (
+	"net/url"
 	"strings"
 
 	"job-tracker/internal/field"
@@ -27,7 +28,7 @@ templ Wins(p WinsPage) {
 		<p class="muted">Things you got done that you can point to in a cover letter or an interview. Tag each with the skills it shows.</p>
 		<p class="muted">
 			for _, s := range p.Skills {
-				<a href={ templ.SafeURL("/wins?skill=" + s.Skill) }>{ s.Skill }</a>
+				<a href={ templ.SafeURL("/wins?skill=" + url.QueryEscape(s.Skill)) }>{ s.Skill }</a>
 				{ " " }
 			}
 		</p>
@@ -66,7 +67,7 @@ templ WinEdit(heading, action string, jobs []field.Option, f WinForm, message st
 		@PageHeader(heading)
 		@ErrorMessage(message)
 		<form class="form" method="post" action={ templ.SafeURL(action) }>
-			@FormField("Title", "title", "text", f.Title, templ.Attributes{"required": true, "maxlength": "200"})
+			@FormField("Title", "title", "text", f.Title, templ.Attributes{"required": true, "maxlength": "200", "autofocus": action == "/wins"})
 			@TextArea("Story: what you did and what changed", "story", f.Story, 6, 5000)
 			@FormField("Skills (comma separated)", "skills", "text", f.Skills, templ.Attributes{})
 			@Picker("Past job", "past_job_id", jobs, f.PastJobID)
@@ -127,6 +128,7 @@ templ JobShow(j wins.PastJob, list []wins.Win) {
 			<p class="text">{ j.Notes }</p>
 		}
 		<h2>Wins</h2>
+		<p><a href={ templ.SafeURL("/wins/new?past_job_id=" + j.ID.String()) }>Add a win from this job</a></p>
 		if len(list) == 0 {
 			@EmptyState("No wins linked to this job.")
 		}
@@ -148,7 +150,7 @@ templ JobEdit(heading, action, cancel string, f PastJobForm, message string) {
 		@PageHeader(heading)
 		@ErrorMessage(message)
 		<form class="form" method="post" action={ templ.SafeURL(action) }>
-			@FormField("Employer", "employer", "text", f.Employer, templ.Attributes{"required": true, "maxlength": "200"})
+			@FormField("Employer", "employer", "text", f.Employer, templ.Attributes{"required": true, "maxlength": "200", "autofocus": action == "/jobs"})
 			@FormField("Title", "title", "text", f.Title, templ.Attributes{"maxlength": "200"})
 			@FormField("Started", "started_on", "date", f.StartedOn, templ.Attributes{})
 			@FormField("Ended (blank if current)", "ended_on", "date", f.EndedOn, templ.Attributes{})

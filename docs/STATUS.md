@@ -12,6 +12,8 @@ Built and tested, not yet used by hand. Multi-user (the tenant is the user) adde
 
 2026-12-30: branch `request-access` adds a public `GET /request-access` page (off unless `ACCESS_FORM_URL` is an https URL). It posts to the external forms service and stores nothing. Built test-first, not committed, not deployed.
 
+2026-12-30: branch `ux-pass` fixes web form annoyances: "Applied on" fills with today when a new application is set to Applied, create forms autofocus, a refused cover letter or answer keeps its text, search delete asks first, past job pages link to "new win", and skill links with punctuation work. Web pages also use the browser's timezone (cookie `tz` set by `app.js`, falling back to `TIMEZONE`; MCP and jobs keep `TIMEZONE`). Built and tested, not committed or deployed; not viewed in a browser.
+
 ## Needs the user
 
 - [ ] Run it locally and try it (see the README).
