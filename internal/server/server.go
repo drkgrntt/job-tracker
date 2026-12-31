@@ -5,13 +5,13 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
-	"net/url"
-	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/filesystem"
 	"github.com/gofiber/fiber/v2/middleware/recover"
+
+	"github.com/drkgrntt/appkit/httpx"
 
 	"job-tracker/internal/apperr"
 	"job-tracker/internal/server/controllers"
@@ -27,9 +27,7 @@ func accessFormURL(raw string) string {
 	if raw == "" {
 		return ""
 	}
-	u, err := url.Parse(raw)
-	// A quote, comma or semicolon in the host would add a directive to the CSP.
-	if err != nil || u.Scheme != "https" || u.Host == "" || strings.ContainsAny(u.Host, "'\";,") {
+	if !httpx.ValidFormURL(raw) {
 		slog.Warn("ACCESS_FORM_URL is not an absolute https URL; request access is off")
 		return ""
 	}

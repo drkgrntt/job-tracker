@@ -1,9 +1,9 @@
 package controllers
 
 import (
-	"net/url"
-
 	"github.com/gofiber/fiber/v2"
+
+	"github.com/drkgrntt/appkit/httpx"
 
 	"job-tracker/internal/server/middleware"
 	"job-tracker/internal/views"
@@ -18,8 +18,7 @@ func init() {
 				return fiber.ErrNotFound
 			}
 			// Validated at startup, so the parse can't fail here.
-			u, _ := url.Parse(d.AccessFormURL)
-			c.Set(fiber.HeaderContentSecurityPolicy, middleware.FormActionCSP(u.Scheme+"://"+u.Host))
+			c.Set(fiber.HeaderContentSecurityPolicy, middleware.FormActionCSP(httpx.FormOrigin(d.AccessFormURL)))
 			if d.TurnstileSiteKey != "" {
 				middleware.AllowTurnstile(c)
 			}
