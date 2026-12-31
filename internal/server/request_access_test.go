@@ -40,7 +40,9 @@ func TestRequestAccessUnsetIs404AndNoLink(t *testing.T) {
 }
 
 func TestRequestAccessInvalidValueBehavesAsUnset(t *testing.T) {
-	for _, bad := range []string{"http://x", "javascript:alert(1)", "not a url"} {
+	for _, bad := range []string{"http://x", "javascript:alert(1)", "not a url",
+		// These would add to the Content-Security-Policy.
+		"https://a;b.example.com/f", "https://a,b.example.com/f", "https://a'b.example.com/f", `https://a"b.example.com/f`, "https://a b.example.com/f"} {
 		app := newAppWithForm(t, bad)
 		res, _ := do(t, app, "GET", "/request-access", opts{})
 		if res.StatusCode != http.StatusNotFound {
