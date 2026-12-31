@@ -10,7 +10,7 @@ A small job-search tracker. Each user has their own private data (the tenant is 
 
 ## Rules that always apply
 
-- Many users, each with their own data. Accounts are made by command (`cmd/createuser`, once per person); there is no signup. Every route requires auth (`/mcp` takes an API token instead). A new route is protected by default; `public()` in `middleware/auth.go` lists the exceptions.
+- Many users, each with their own data. Accounts are made by command (`cmd/createuser`, once per person); there is no signup. Every route requires auth (`/mcp` takes an API token instead; `/request-access` is the one public page, and it is a 404 unless `ACCESS_FORM_URL` is set). A new route is protected by default; `public()` in `middleware/auth.go` lists the exceptions.
 - Tenancy rules (enforced by `internal/tenancy` and `internal/server/tenancy_test.go`; if a rule and a test disagree, fix the test only with the owner's say-so):
   1. Every owned table has `user_id uuid NOT NULL REFERENCES users`. A new table is either owned (add it to `owned` in the tenancy test) or global (`users`, `sessions`). There is no third kind.
   2. Every SQL statement on an owned table filters or inserts `user_id`. The lint test reads the Go source. The only exemption is marked `tenant:exempt` (token lookup by secret) plus the whole-database backup.
