@@ -49,7 +49,7 @@ func init() {
 	Register(func(app fiber.Router, d Deps) {
 		app.Get("/", func(c *fiber.Ctx) error {
 			p := views.ApplicationsPage{Query: c.Query("q"), Status: c.Query("status"), Priority: c.Query("priority"),
-				Sort: c.Query("sort"), Location: d.Location}
+				Sort: c.Query("sort"), Location: zone(c, d)}
 			var err error
 			if p.Active, err = searches.Active(c.UserContext(), d.DB); err != nil {
 				return err
@@ -78,7 +78,7 @@ func init() {
 				return err
 			}
 			// Follow-ups due in the next week, or already late. Only the active search has any.
-			p.Today = d.Today()
+			p.Today = today(c, d)
 			if p.Search.Active {
 				p.Due, _, err = applications.List(c.UserContext(), d.DB,
 					applications.Filter{FollowUpBy: p.Today.AddDays(7), Sort: "follow_up", SearchID: p.Search.ID})
@@ -92,15 +92,16 @@ func init() {
 		// Before /applications/:id, which would otherwise take "new" as an id.
 		app.Get("/applications/new", func(c *fiber.Ctx) error {
 			return Render(c, views.ApplicationEdit("New application", "/applications", "/", true,
-				views.ApplicationForm{Status: "saved"}, ""))
+				views.ApplicationForm{Status: "applied", Today: today(c, d).String()}, ""))
 		})
 
 		app.Post("/applications", func(c *fiber.Ctx) error {
 			f := applicationForm(c)
+			f.Today = today(c, d).String()
 			in, err := formInput(f).toInput()
 			var id uuid.UUID
 			if err == nil {
-				id, err = applications.Create(c.UserContext(), d.DB, in, f.Status, d.Today())
+				id, err = applications.Create(c.UserContext(), d.DB, in, f.Status, today(c, d))
 			}
 			if err != nil {
 				return fail(c, err, func(msg string) error {
@@ -110,7 +111,7 @@ func init() {
 			return seeOther(c, "/applications/"+id.String())
 		})
 
-		show := func(c *fiber.Ctx, message string) error {
+		show := func(c *fiber.Ctx, message string, draft *documents.Input) error {
 			id, err := ParamID(c, "id")
 			if err != nil {
 				return err
@@ -119,7 +120,7 @@ func init() {
 			if err != nil {
 				return err
 			}
-			p := views.ApplicationPage{App: a, Location: d.Location, Message: message}
+			p := views.ApplicationPage{App: a, Location: zone(c, d), Message: message, Draft: draft}
 			if p.Events, err = applications.Events(c.UserContext(), d.DB, id); err != nil {
 				return err
 			}
@@ -135,7 +136,7 @@ func init() {
 			return Render(c, views.ApplicationShow(p))
 		}
 
-		app.Get("/applications/:id", func(c *fiber.Ctx) error { return show(c, "") })
+		app.Get("/applications/:id", func(c *fiber.Ctx) error { return show(c, "", nil) })
 
 		app.Get("/applications/:id/edit", func(c *fiber.Ctx) error {
 			id, err := ParamID(c, "id")
@@ -189,8 +190,8 @@ func init() {
 			if err != nil {
 				return err
 			}
-			if err := applications.SetStatus(c.UserContext(), d.DB, id, c.FormValue("status"), c.FormValue("note"), d.Today()); err != nil {
-				return fail(c, err, func(msg string) error { return show(c, msg) })
+			if err := applications.SetStatus(c.UserContext(), d.DB, id, c.FormValue("status"), c.FormValue("note"), today(c, d)); err != nil {
+				return fail(c, err, func(msg string) error { return show(c, msg, nil) })
 			}
 			return seeOther(c, "/applications/"+id.String())
 		})
@@ -200,8 +201,9 @@ func init() {
 			if err != nil {
 				return err
 			}
-			if _, err := documents.Add(c.UserContext(), d.DB, id, documentInput(c)); err != nil {
-				return fail(c, err, func(msg string) error { return show(c, msg) })
+			in := documentInput(c)
+			if _, err := documents.Add(c.UserContext(), d.DB, id, in); err != nil {
+				return fail(c, err, func(msg string) error { return show(c, msg, &in) })
 			}
 			return seeOther(c, "/applications/"+id.String())
 		})
@@ -263,7 +265,7 @@ func init() {
 				return err
 			}
 			if err := upload(); err != nil {
-				return fail(c, err, func(msg string) error { return show(c, msg) })
+				return fail(c, err, func(msg string) error { return show(c, msg, nil) })
 			}
 			return seeOther(c, "/applications/"+id.String())
 		})

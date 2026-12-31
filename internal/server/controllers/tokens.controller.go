@@ -14,7 +14,7 @@ func init() {
 			if data.Tokens, err = apitokens.List(c.UserContext(), d.DB); err != nil {
 				return err
 			}
-			data.Location = d.Location
+			data.Location = zone(c, d)
 			data.Now = d.Now()
 			return Render(c, views.Tokens(data))
 		}

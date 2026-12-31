@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"job-tracker/internal/auth"
-	"job-tracker/internal/dates"
 	"job-tracker/internal/desk"
 )
 
@@ -16,7 +15,7 @@ type Deps struct {
 	DB            *sql.DB
 	Auth          *auth.Service
 	Now           func() time.Time
-	Location      *time.Location // decides what "today" means
+	Location      *time.Location // configured zone; web requests prefer the browser's (see controllers)
 	SecureCookies bool
 	// AccessFormURL is where "Request access" posts. Empty turns the feature off.
 	AccessFormURL string
@@ -25,9 +24,6 @@ type Deps struct {
 	TurnstileSiteKey string
 	Desk             *desk.Link // nil hides the Feedback link
 }
-
-// Today is the current date where the user is.
-func (d Deps) Today() dates.Date { return dates.Today(d.Now(), d.Location) }
 
 // New wires the standard dependencies with the real clock.
 func New(db *sql.DB, secureCookies bool, loc *time.Location) Deps {

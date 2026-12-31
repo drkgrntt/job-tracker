@@ -19,6 +19,8 @@ type ApplicationForm struct {
 		ResumeDocURL                           string
 	FollowUpOn, Contact, Priority          string
 	Status                                  string // new applications only
+	// Today is offered as the applied date once a new application is "applied".
+	Today string
 	// ListingLocked means a snapshot is saved, so it is shown but not editable.
 	ListingLocked bool
 }
@@ -149,7 +151,7 @@ templ ApplicationEdit(heading, action, cancel string, creating bool, f Applicati
 		@PageHeader(heading)
 		@ErrorMessage(message)
 		<form class="form" method="post" action={ templ.SafeURL(action) }>
-			@FormField("Company", "company", "text", f.Company, templ.Attributes{"required": true, "maxlength": "200"})
+			@FormField("Company", "company", "text", f.Company, templ.Attributes{"required": true, "maxlength": "200", "autofocus": creating})
 			@FormField("Role", "role", "text", f.Role, templ.Attributes{"required": true, "maxlength": "200"})
 			@FormField("Listing link", "listing_url", "url", f.ListingURL, templ.Attributes{"maxlength": "2000"})
 			if creating {
@@ -162,7 +164,7 @@ templ ApplicationEdit(heading, action, cancel string, creating bool, f Applicati
 					</select>
 				</div>
 			}
-			@FormField("Applied on", "applied_on", "date", f.AppliedOn, templ.Attributes{})
+			@FormField("Applied on", "applied_on", "date", f.AppliedOn, appliedOnAttrs(creating, f.Today))
 						@FormField("Pay", "pay_note", "text", f.PayNote, templ.Attributes{"maxlength": "200"})
 			<div class="field">
 				<label for="priority">Priority</label>
@@ -198,6 +200,8 @@ type ApplicationPage struct {
 	PDFs     []documents.PDF
 	Location *time.Location
 	Message  string
+	// Draft is a cover letter or answer that was refused, so it can be fixed.
+	Draft *documents.Input
 }
 
 templ ApplicationShow(p ApplicationPage) {
@@ -314,10 +318,10 @@ templ ApplicationShow(p ApplicationPage) {
 				<p class="muted"><a href={ templ.SafeURL(path("documents", d.ID) + "/edit") }>Edit</a></p>
 			</section>
 		}
-		<details>
+		<details open?={ p.Draft != nil }>
 			<summary>Add a cover letter or answer</summary>
 			<form class="form" method="post" action={ templ.SafeURL(path("applications", p.App.ID) + "/documents") }>
-				@DocumentFields(documents.Input{Kind: documents.CoverLetter})
+				@DocumentFields(draftDocument(p.Draft))
 				<div class="actions"><button type="submit">Add</button></div>
 			</form>
 		</details>
@@ -378,7 +382,11 @@ templ Library(p LibraryPage) {
 			<button type="submit" class="button-quiet">Search</button>
 		</form>
 		if len(p.List) == 0 {
-			@EmptyState("Nothing to show.")
+			if p.Query == "" && p.Kind == "" {
+				<p class="empty">Nothing written yet. Add a cover letter or answer from an application on the <a href="/">Applications</a> page.</p>
+			} else {
+				@EmptyState("Nothing to show.")
+			}
 		}
 		for _, d := range p.List {
 			<section>

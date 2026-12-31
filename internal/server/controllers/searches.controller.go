@@ -17,7 +17,7 @@ func init() {
 			if message != "" {
 				c.Status(fiber.StatusUnprocessableEntity)
 			}
-			return Render(c, views.Searches(views.SearchesPage{List: list, Location: d.Location, Message: message, NewName: newName}))
+			return Render(c, views.Searches(views.SearchesPage{List: list, Location: zone(c, d), Message: message, NewName: newName}))
 		}
 
 		app.Get("/searches", func(c *fiber.Ctx) error { return page(c, "", "") })
