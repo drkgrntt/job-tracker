@@ -33,8 +33,8 @@ templ document(title string) {
 			<title>{ title } · job tracker</title>
 			<link rel="stylesheet" href={ web.StylesheetURL }/>
 			<link rel="manifest" href="/static/manifest.json"/>
-			<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png"/>
-			<link rel="icon" href="/static/icons/icon-192.png"/>
+			<link rel="apple-touch-icon" href={ web.TouchIconURL }/>
+			<link rel="icon" href={ web.IconURL }/>
 			<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff"/>
 			<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#191f20"/>
 			<script src={ web.ScriptURL } defer></script>
