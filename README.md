@@ -11,13 +11,13 @@ cp .env.example .env          # then set DB_PASSWORD and TIMEZONE
 make docker-run               # local Postgres on port 5434
 go run ./cmd/createuser -email you@example.com   # once per person; refuses an email that already exists
 # go run ./cmd/createuser -email you@example.com -reset   # new password for an existing account (signs them out, revokes their tokens)
-# Signed-in users change their own password on the Account page (ends their other sessions, keeps API tokens).
+# Signed-in users change their own password on the Account page under Settings (ends their other sessions, keeps API tokens).
 make run                      # http://localhost:8092
 ```
 
 ## Use it from an MCP client
 
-Make a token on the Tokens page (tick "Allow changes" to write), then for Claude Code:
+Make a token on Settings > API tokens (tick "Allow changes" to write), then for Claude Code:
 
 ```
 claude mcp add --transport http jobs http://localhost:8092/mcp --header "Authorization: Bearer YOUR_TOKEN"

@@ -1,6 +1,9 @@
 package views
 
-import "job-tracker/web"
+import (
+	"job-tracker/internal/theme"
+	"job-tracker/web"
+)
 
 // FeedbackOn shows the Feedback link. Set once, when the app is built.
 var FeedbackOn bool
@@ -14,16 +17,17 @@ var navItems = []navItem{
 	{"/library", "Writing"},
 	{"/wins", "Wins"},
 	{"/jobs", "Past jobs"},
-	{"/tokens", "Tokens"},
 }
-
-// accountItem sits with Log out, apart from the sections.
-var accountItem = navItem{"/account", "Account"}
 
 // document is the shell shared by signed-in pages and the login page.
 templ document(title string) {
 	<!DOCTYPE html>
-	<html lang="en">
+	<html
+		lang="en"
+		if theme.From(ctx) != "" {
+			data-theme={ theme.From(ctx) }
+		}
+	>
 		<head>
 			<meta charset="utf-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
@@ -35,8 +39,15 @@ templ document(title string) {
 			<link rel="manifest" href="/static/manifest.json"/>
 			<link rel="apple-touch-icon" href={ web.TouchIconURL }/>
 			<link rel="icon" href={ web.IconURL }/>
-			<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff"/>
-			<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#191f20"/>
+			switch theme.From(ctx) {
+				case "light":
+					<meta name="theme-color" content="#ffffff"/>
+				case "dark":
+					<meta name="theme-color" content="#191f20"/>
+				default:
+					<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff"/>
+					<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#191f20"/>
+			}
 			<script src={ web.ScriptURL } defer></script>
 			<script src="/static/js/htmx.min.js" defer></script>
 		</head>
@@ -58,8 +69,15 @@ templ navLinks(active string) {
 	for _, item := range navItems {
 		@navLink(item, active)
 	}
-	if FeedbackOn {
-		<a href="/feedback" target="_blank" rel="noopener">Feedback</a>
+}
+
+// settingsLink sits apart from the sections. It holds the account, tokens,
+// members and theme pages.
+templ settingsLink(active string) {
+	if active == "/settings" || active == "/account" || active == "/tokens" || active == "/members" {
+		<a href="/settings" aria-current="page">Settings</a>
+	} else {
+		<a href="/settings">Settings</a>
 	}
 }
 
@@ -79,20 +97,21 @@ templ Layout(title, active string) {
 				@navLinks(active)
 			</nav>
 			<div class="account wide-only">
-				@navLink(accountItem, active)
-				@logout()
+				@settingsLink(active)
 			</div>
 			<details class="menu">
 				<summary aria-label="Menu"><span class="menu-icon"></span></summary>
 				<nav class="menu-panel" aria-label="Main">
 					@navLinks(active)
-					@navLink(accountItem, active)
-					@logout()
+					@settingsLink(active)
 				</nav>
 			</details>
 		</header>
 		<main class="page">
 			{ children... }
 		</main>
+		if FeedbackOn {
+			<footer class="footer"><a href="/feedback" target="_blank" rel="noopener">Feedback</a></footer>
+		}
 	}
 }

@@ -21,7 +21,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #111516;
     --surface: #191f20;
     --sunken: #222a2b;
@@ -34,6 +34,23 @@
     --danger: #ff9a90;
     --danger-soft: #3d201e;
   }
+}
+
+/* The picker on Settings overrides the device. Keep these the same as above. */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #111516;
+  --surface: #191f20;
+  --sunken: #222a2b;
+  --text: #e8eeed;
+  --muted: #9aaaa8;
+  --border: #2c3637;
+  --accent: #a3b4ff;
+  --accent-soft: #242b4d;
+  --accent-text: #0e1433;
+  --danger: #ff9a90;
+  --danger-soft: #3d201e;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -76,6 +93,7 @@ h1 { font-size: 1.75rem; line-height: 1.2; letter-spacing: -0.02em; margin: 0; }
 .nav a:hover, .account a:hover { color: var(--text); }
 .nav a[aria-current="page"], .account a[aria-current="page"] { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
 .account { display: flex; align-items: center; align-self: stretch; gap: var(--space-2); }
+.account a { align-self: stretch; }
 .account form { margin: 0; }
 .account button { min-height: 2.25rem; border-color: transparent; color: var(--muted); }
 
@@ -125,7 +143,7 @@ h1 { font-size: 1.75rem; line-height: 1.2; letter-spacing: -0.02em; margin: 0; }
 .menu-panel a[aria-current="page"] { border-left-color: var(--accent); font-weight: 700; }
 .menu-panel form { margin-top: var(--space-2); }
 .menu-panel button { width: 100%; }
-@media (max-width: 59.99rem) {
+@media (max-width: 47.99rem) {
   .wide-only, .nav.wide-only { display: none; }
   .menu { display: block; }
 }
@@ -338,3 +356,7 @@ td > a:hover { color: var(--accent); text-decoration: underline; }
 }
 /* Honeypot field: off-screen for people, still filled in by bots. */
 .hp-field { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+
+/* The Settings page and the Feedback link under each page. */
+.actions button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); font-weight: 600; }
+.footer { padding: var(--space-4) var(--space-3); text-align: center; font-size: 0.875rem; }
