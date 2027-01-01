@@ -110,6 +110,9 @@ var byIDRoutes = map[string]url.Values{
 	"POST /jobs/:id":                   {"employer": {"planted"}},
 	"GET /tokens/:id/revoke":           nil,
 	"POST /tokens/:id/revoke":          nil,
+	// Nobody in the fixture has this id; TestOAuthSettingsAndDisconnect tries
+	// another user's real one.
+	"POST /settings/connected-apps/:id/revoke": nil,
 }
 
 func routeKey(r fiber.Route) string { return r.Method + " " + r.Path }

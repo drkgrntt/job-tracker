@@ -33,7 +33,7 @@ import (
 
 // owned is every table whose rows belong to one user. A new table is either
 // added here or is a global table in TestEveryTableIsOwnedOrGlobal.
-var owned = []string{"applications", "application_events", "documents", "resume_pdfs", "past_jobs", "wins", "api_tokens", "searches", "upload_links"}
+var owned = []string{"applications", "application_events", "documents", "resume_pdfs", "past_jobs", "wins", "api_tokens", "searches", "upload_links", "oauth_grants", "oauth_tokens"}
 
 var today = dates.New(2026, 12, 23)
 
@@ -41,7 +41,7 @@ var today = dates.New(2026, 12, 23)
 // no decision about whether it is global.
 func TestEveryTableIsOwnedOrGlobal(t *testing.T) {
 	db := testutil.NewDB(t)
-	global := map[string]bool{"users": true, "sessions": true, "goose_db_version": true}
+	global := map[string]bool{"users": true, "sessions": true, "goose_db_version": true, "oauth_clients": true}
 	rows, err := db.Query(`
 		SELECT c.relname, EXISTS (
 			SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'user_id'

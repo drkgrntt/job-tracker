@@ -3,6 +3,7 @@ package controllers
 import (
 	"context"
 	"errors"
+	"github.com/drkgrntt/appkit/oauth"
 	"log/slog"
 	"time"
 
@@ -66,7 +67,8 @@ func init() {
 				return err
 			}
 			middleware.SetSessionCookie(c, token, d.SecureCookies)
-			return c.Redirect("/", fiber.StatusSeeOther)
+			// Back to the consent page, for someone who came from an MCP client.
+			return c.Redirect(oauth.AfterLogin(c, "/"), fiber.StatusSeeOther)
 		})
 
 		app.Post("/logout", func(c *fiber.Ctx) error {

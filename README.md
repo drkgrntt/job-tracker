@@ -17,6 +17,8 @@ make run                      # http://localhost:8092
 
 ## Use it from an MCP client
 
+To connect Claude or ChatGPT, add a custom connector with the address `https://<your host>/mcp`. It sends you to the app to log in and approve it; tick "Allow changes" there to let it write. Connected apps are listed, and disconnected, under Settings. This needs HTTPS and `APP_BASE_URL` set to the public address.
+
 Make a token on Settings > API tokens (tick "Allow changes" to write), then for Claude Code:
 
 ```

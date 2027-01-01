@@ -5,14 +5,18 @@ import (
 	"github.com/drkgrntt/appkit/ui"
 )
 
-// Settings is the settings page. demo hides what the shared login can't do.
-templ Settings(demo bool) {
+// Settings is the settings page. demo hides what the shared login can't do;
+// connected lists the apps connected by signing in, nil when there can be none.
+templ Settings(demo bool, connected templ.Component) {
 	@Layout("Settings", "/settings") {
 		@PageHeader("Settings")
 		<ul class="link-list">
 			<li><a href="/account">Account and password</a></li>
 			<li><a href="/tokens">API tokens</a></li>
 		</ul>
+		if connected != nil {
+			@connected
+		}
 		@ui.ThemePicker()
 		<h2>Session</h2>
 		@logout()

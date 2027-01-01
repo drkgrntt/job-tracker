@@ -7,11 +7,10 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/drkgrntt/appkit/httpx"
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/filesystem"
 	"github.com/gofiber/fiber/v2/middleware/recover"
-
-	"github.com/drkgrntt/appkit/httpx"
 
 	"job-tracker/internal/apperr"
 	"job-tracker/internal/server/controllers"
@@ -62,6 +61,8 @@ func New(d deps.Deps, baseURL string) (*fiber.App, error) {
 	})
 
 	app.Use(recover.New(recover.Config{EnableStackTrace: true}))
+	// First: a compressed body is decompressed with no size limit.
+	app.Use(httpx.NoContentEncoding())
 	app.Use(middleware.SecurityHeaders(d.SecureCookies))
 	app.Use(sameOrigin)
 	app.Use(middleware.Theme())

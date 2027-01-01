@@ -16,6 +16,10 @@ Built and tested, not yet used by hand. Multi-user (the tenant is the user) adde
 
 2026-12-30: branch `design` restyles the web UI to match pipeline's new look (indigo accent, one-row header, grouped panels, a status path on the home page). `make all` passes. Not committed or deployed; not viewed in a browser.
 
+## OAuth sign-in for MCP connectors (not committed, not deployed, migration 00010)
+
+Claude and ChatGPT can connect by signing in, through appkit's `oauth` package. Needs appkit v0.9.0 in `go.mod`, which is not tagged yet, so it does not build without a `go.work` until then. Not tried with a real Claude or ChatGPT client.
+
 ## Needs the user
 
 - [ ] Run it locally and try it (see the README).

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/drkgrntt/appkit/account"
+	"github.com/drkgrntt/appkit/oauth"
 	"github.com/drkgrntt/appkit/session"
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -24,7 +25,7 @@ const localUserID = "userID"
 // routes, so a new route is protected unless it is added here.
 func public(path string) bool {
 	// Forgot password and the two emailed links are used signed out.
-	return account.Public(path) || path == "/login" || path == "/request-access" || path == "/health" || path == MCPPath || strings.HasPrefix(path, UploadPrefix) || strings.HasPrefix(path, "/static/")
+	return account.Public(path) || oauth.Public(path) || path == "/login" || path == "/request-access" || path == "/health" || path == MCPPath || strings.HasPrefix(path, UploadPrefix) || strings.HasPrefix(path, "/static/")
 }
 
 // RequireAuth loads the session, rotating it about once a day.
