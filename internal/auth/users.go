@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	passwords "github.com/drkgrntt/appkit/password"
+	"github.com/drkgrntt/appkit/session/usersessions"
 	"github.com/google/uuid"
 
 	"job-tracker/internal/apitokens"
@@ -56,7 +57,7 @@ func (s *Service) CreateUser(ctx context.Context, email, password string) (uuid.
 // email with no account is refused with ErrNoSuchUser, so a typo can't make one.
 func (s *Service) ResetUser(ctx context.Context, email, password string) (uuid.UUID, error) {
 	id, err := passwords.Reset(ctx, s.db, email, password, "reset user", func(ctx context.Context, tx *sql.Tx, id uuid.UUID) error {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = $1`, id); err != nil {
+		if err := usersessions.EndAll(ctx, tx, id); err != nil {
 			return fmt.Errorf("end sessions: %w", err)
 		}
 		return apitokens.RevokeAll(ctx, tx, id)
@@ -78,7 +79,7 @@ func (s *Service) ChangePassword(ctx context.Context, userID uuid.UUID, current,
 	}
 	// No check of the stored email: only the new password is validated.
 	return passwords.Change(ctx, s.db, userID, current, next, nil, func(ctx context.Context, tx *sql.Tx, userID uuid.UUID) error {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = $1`, userID); err != nil {
+		if err := usersessions.EndAll(ctx, tx, userID); err != nil {
 			return fmt.Errorf("end sessions: %w", err)
 		}
 		return nil

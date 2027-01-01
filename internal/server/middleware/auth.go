@@ -4,8 +4,8 @@ import (
 	"errors"
 	"log/slog"
 	"strings"
-	"time"
 
+	"github.com/drkgrntt/appkit/session"
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 
@@ -32,24 +32,24 @@ func RequireAuth(d deps.Deps) fiber.Handler {
 			return c.Next()
 		}
 		token, now := c.Cookies(CookieName), d.Now()
-		session, err := d.Auth.FindSession(c.UserContext(), token, now)
+		sess, err := d.Auth.FindSession(c.UserContext(), token, now)
 		if errors.Is(err, auth.ErrNoSession) {
-			return signedOut(c)
+			return session.SignedOut(c)
 		}
 		if err != nil {
 			return err
 		}
-		if session.NeedsRotation(token, now) {
-			fresh, rotated, err := d.Auth.RotateSession(c.UserContext(), session, now)
+		if sess.NeedsRotation(token, now) {
+			fresh, rotated, err := d.Auth.RotateSession(c.UserContext(), sess, now)
 			if err != nil {
 				slog.Error("rotate session", "error", err) // the current token still works
 			} else if rotated {
 				SetSessionCookie(c, fresh, d.SecureCookies)
 			}
 		}
-		c.Locals(localUserID, session.UserID)
+		c.Locals(localUserID, sess.UserID)
 		// Every data call reads the user from this context, never from the request.
-		c.SetUserContext(userctx.With(c.UserContext(), session.UserID))
+		c.SetUserContext(userctx.With(c.UserContext(), sess.UserID))
 		return c.Next()
 	}
 }
@@ -60,38 +60,12 @@ func UserID(c *fiber.Ctx) uuid.UUID {
 	return id
 }
 
-// signedOut redirects page loads. htmx requests and writes get a 401, because a
-// followed redirect ends on a 200 login page and looks like success.
-func signedOut(c *fiber.Ctx) error {
-	htmx := c.Get("HX-Request") == "true"
-	if !htmx && (c.Method() == fiber.MethodGet || c.Method() == fiber.MethodHead) {
-		return c.Redirect("/login", fiber.StatusSeeOther)
-	}
-	if htmx {
-		c.Set("HX-Redirect", "/login")
-	}
-	return c.Status(fiber.StatusUnauthorized).SendString("Your session has ended. Log in again.")
-}
-
-func sessionCookie(value string, secure bool, expires time.Time, maxAge int) *fiber.Cookie {
-	return &fiber.Cookie{
-		Name:     CookieName,
-		Value:    value,
-		Path:     "/",
-		HTTPOnly: true,
-		SameSite: fiber.CookieSameSiteLaxMode,
-		Secure:   secure,
-		Expires:  expires,
-		MaxAge:   maxAge,
-	}
-}
-
 // SetSessionCookie sends the token to the browser.
 func SetSessionCookie(c *fiber.Ctx, token string, secure bool) {
-	c.Cookie(sessionCookie(token, secure, time.Now().Add(auth.SessionLifetime), int(auth.SessionLifetime.Seconds())))
+	session.SetCookie(c, CookieName, token, secure)
 }
 
 // ClearSessionCookie expires the cookie.
 func ClearSessionCookie(c *fiber.Ctx, secure bool) {
-	c.Cookie(sessionCookie("", secure, time.Unix(0, 0), -1))
+	session.ClearCookie(c, CookieName, secure)
 }
