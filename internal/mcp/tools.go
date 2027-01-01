@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"strings"
 
+	"github.com/drkgrntt/appkit/usage"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"job-tracker/internal/apperr"
@@ -237,7 +238,14 @@ func (t tools) startSearch(ctx context.Context, in searchStart) (any, error) {
 	return recordRef{created.String()}, err
 }
 
+type usageInput struct {
+	Days  int  `json:"days,omitempty"`
+	ByDay bool `json:"by_day,omitempty"`
+}
+
 func (t tools) addReadTools(s *sdk.Server) {
+	add(s, "usage_report", "How often each signed-in page (by route pattern) and tool was used over the last days (default 30, at most 365; by_day splits them by UTC day). Your own.", true,
+		func(ctx context.Context, in usageInput) (any, error) { return usage.Read(ctx, in.Days, in.ByDay) })
 	add(s, "list_searches", "The user's job searches (rounds of applying), the active one first, with how many applications each holds.", true, t.listSearches)
 	add(s, "search_applications", "Find applications in the active search (or all searches, or one by id) by text, status, priority, applied date or follow-up date, most recently changed first. Listing text is left out: use get_application.", true, t.searchApplications)
 	add(s, "get_application", "One application in full: the listing snapshot, status history, cover letters and answers, and the resume PDF versions (without file contents).", true, t.getApplication)

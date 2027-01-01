@@ -33,7 +33,7 @@ import (
 
 // owned is every table whose rows belong to one user. A new table is either
 // added here or is a global table in TestEveryTableIsOwnedOrGlobal.
-var owned = []string{"applications", "application_events", "documents", "resume_pdfs", "past_jobs", "wins", "api_tokens", "searches", "upload_links", "oauth_grants", "oauth_tokens"}
+var owned = []string{"applications", "application_events", "documents", "resume_pdfs", "past_jobs", "wins", "api_tokens", "searches", "upload_links", "oauth_grants", "oauth_tokens", "usage_counts"}
 
 var today = dates.New(2026, 12, 23)
 

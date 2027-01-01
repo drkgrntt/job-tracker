@@ -286,6 +286,7 @@ func TestMCPTokensOnlyReachTheirOwnersData(t *testing.T) {
 		"list_past_jobs":         {false, map[string]any{}},
 		"list_skills":            {false, map[string]any{}},
 		"list_searches":          {false, map[string]any{}},
+		"usage_report":           {false, map[string]any{}},
 		"start_search":           {false, map[string]any{"name": "B's round"}},
 	}
 	for _, name := range toolNames(t, b) {

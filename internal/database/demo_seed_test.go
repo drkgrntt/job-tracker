@@ -40,9 +40,10 @@ func TestDemoSeedResetsOnlyTheDemoAccount(t *testing.T) {
 		}
 	}
 
-	// Every table holding this kind of data, apart from the ones left empty.
+	// Every table holding this kind of data, apart from the ones left empty. The
+	// demo is not counted, so usage_counts is one of them.
 	rows, err := db.Query(`SELECT table_name FROM information_schema.columns
-		WHERE table_schema = 'public' AND column_name = 'user_id' AND table_name NOT IN ('sessions', 'api_tokens', 'resume_pdfs', 'upload_links', 'oauth_grants', 'oauth_tokens')`)
+		WHERE table_schema = 'public' AND column_name = 'user_id' AND table_name NOT IN ('sessions', 'api_tokens', 'resume_pdfs', 'upload_links', 'oauth_grants', 'oauth_tokens', 'usage_counts')`)
 	if err != nil {
 		t.Fatal(err)
 	}
