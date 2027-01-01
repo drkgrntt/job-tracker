@@ -4,7 +4,10 @@ import (
 	"errors"
 	"time"
 
+	"github.com/a-h/templ"
+	"github.com/drkgrntt/appkit/account"
 	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
 
 	"job-tracker/internal/apperr"
 	"job-tracker/internal/auth"
@@ -23,8 +26,33 @@ func init() {
 			if data.Email, err = d.Auth.Email(c.UserContext(), middleware.UserID(c)); err != nil {
 				return err
 			}
+			data.MailOn = d.Mail != nil
 			return Render(c, views.Account(data))
 		}
+
+		// Forgot password, change email and sign out everywhere.
+		account.Mount(app, account.Config{
+			DB: d.DB, Mail: d.Mail, Now: d.Now, BaseURL: d.BaseURL, App: "job tracker", Tasks: d.Tasks,
+			Blocked:     []uuid.UUID{auth.DemoUserID},
+			EndSessions: d.Auth.EndSessions,
+			OnReset:     d.Auth.Recover,
+			ResetNote:   "Your API tokens were revoked. Make new ones on the Tokens page.",
+			SignedIn: func(c *fiber.Ctx) (uuid.UUID, error) {
+				s, err := d.Auth.FindSession(c.UserContext(), c.Cookies(middleware.CookieName), d.Now())
+				if errors.Is(err, auth.ErrNoSession) {
+					return uuid.Nil, nil
+				}
+				return s.UserID, err
+			},
+			UserID:       middleware.UserID,
+			ClearSession: func(c *fiber.Ctx) { middleware.ClearSessionCookie(c, d.SecureCookies) },
+			Page: func(c *fiber.Ctx, title string, body templ.Component) error {
+				return Render(c, views.SignedOut(title, body))
+			},
+			AccountPage: func(c *fiber.Ctx, errText, message string) error {
+				return page(c, views.AccountData{EmailError: errText, EmailMessage: message})
+			},
+		})
 
 		app.Get("/account", func(c *fiber.Ctx) error { return page(c, views.AccountData{}) })
 

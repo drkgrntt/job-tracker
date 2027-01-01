@@ -1,8 +1,12 @@
 package views
 
-import "github.com/drkgrntt/appkit/ui"
+import (
+	"github.com/drkgrntt/appkit/account"
+	"github.com/drkgrntt/appkit/ui"
+)
 
-templ Settings() {
+// Settings is the settings page. demo hides what the shared login can't do.
+templ Settings(demo bool) {
 	@Layout("Settings", "/settings") {
 		@PageHeader("Settings")
 		<ul class="link-list">
@@ -12,5 +16,8 @@ templ Settings() {
 		@ui.ThemePicker()
 		<h2>Session</h2>
 		@logout()
+		if !demo {
+			@account.SignOutEverywhere()
+		}
 	}
 }

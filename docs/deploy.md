@@ -24,6 +24,10 @@ Clone the repo onto the server (or copy it with a `git bundle`), then `cp .env.e
 | `DB_PASSWORD` | letters and digits |
 | `R2_ACCOUNT_ID` `R2_ACCESS_KEY_ID` `R2_SECRET_ACCESS_KEY` `R2_BUCKET` | from Cloudflare; the bucket is `jobtracker` |
 
+For "Forgot password?" and changing an account's email, also set `MG_DOMAIN`, `MG_KEY` and
+`MG_FROM` (and `MG_API_BASE` for an EU domain). Without all three, both are off. Mail is sent
+as "job tracker", whatever name `MG_FROM` has.
+
 ## 2. Set up
 
 `sudo deploy/server-setup.sh you@example.com` makes the database, starts the app, makes the

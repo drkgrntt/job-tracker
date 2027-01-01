@@ -10,7 +10,7 @@ A small job-search tracker. Each user has their own private data (the tenant is 
 
 ## Rules that always apply
 
-- Many users, each with their own data. Accounts are made by command (`cmd/createuser`, once per person); there is no signup. Every route requires auth (`/mcp` takes an API token instead; `/request-access` is the one public page, and it is a 404 unless `ACCESS_FORM_URL` is set). A new route is protected by default; `public()` in `middleware/auth.go` lists the exceptions.
+- Many users, each with their own data. Accounts are made by command (`cmd/createuser`, once per person); there is no signup. Every route requires auth (`/mcp` takes an API token instead; `/request-access` is a 404 unless `ACCESS_FORM_URL` is set; the account recovery paths `/forgot-password`, `/reset-password`, `/confirm-email`, `/account-link.js` are public too). A new route is protected by default; `public()` in `middleware/auth.go` lists the exceptions.
 - Tenancy rules (enforced by `internal/tenancy` and `internal/server/tenancy_test.go`; if a rule and a test disagree, fix the test only with the owner's say-so):
   1. Every owned table has `user_id uuid NOT NULL REFERENCES users`. A new table is either owned (add it to `owned` in the tenancy test) or global (`users`, `sessions`). There is no third kind.
   2. Every SQL statement on an owned table filters or inserts `user_id`. The lint test reads the Go source. The only exemption is marked `tenant:exempt` (token lookup by secret) plus the whole-database backup.
@@ -20,7 +20,7 @@ A small job-search tracker. Each user has their own private data (the tenant is 
   6. `userctx.From` fails when there is no user. Never default to a "first user". Fail closed.
   7. A new route or MCP tool ships with a cross-tenant check in the same change: user A's record, user B's request, expect 404 or nothing, and A's row unchanged. The route and tool tests fail until you add it. Use two users in fixtures.
   8. Unique indexes on owned tables start with `user_id`.
-  9. `createuser` only creates; an existing email is refused. `createuser -reset` sets a new password for an existing account and ends only that user's sessions and tokens. The Account page (`POST /account`) lets a signed-in user change their own password: it needs the current one, takes the user from the session, caps wrong guesses per user, ends their other sessions and keeps their API tokens.
+  9. `createuser` only creates; an existing email is refused. `createuser -reset` sets a new password for an existing account and ends only that user's sessions and tokens. The Account page (`POST /account`) lets a signed-in user change their own password: it needs the current one, takes the user from the session, caps wrong guesses per user, ends their other sessions and keeps their API tokens. Forgot password, change email and sign out everywhere are appkit's `account` package, mounted in `controllers/account.controller.go`; they need the Mailgun variables (except sign out everywhere), refuse the demo account, and a trigger on `users` drops pending links when the password or email changes. A web password reset does what `createuser -reset` does (`auth.Recover`): ends sessions and revokes API tokens. Confirming a new email needs that account's session.
   10. Errors, logs and exports never include another user's data or ids.
   11. When unsure whether something is per-user, treat it as per-user and ask.
 - SQL and business rules live in `internal/<domain>`, not in handlers or MCP tools.

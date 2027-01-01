@@ -127,6 +127,10 @@ func unprotected(t *testing.T, app *fiber.App) (bad []string, checked int) {
 		if r.Path == "/login" || r.Path == "/request-access" || r.Path == "/health" || strings.HasPrefix(r.Path, "/static/") { // request-access is public by design
 			continue
 		}
+		switch r.Path { // forgot password and the emailed links are used signed out
+		case "/forgot-password", "/reset-password", "/confirm-email", "/account-link.js":
+			continue
+		}
 		path := param.ReplaceAllString(r.Path, "dummy")
 		res, _ := do(t, app, r.Method, path, opts{})
 		redirect := res.StatusCode >= 300 && res.StatusCode < 400 && res.Header.Get("Location") == "/login"

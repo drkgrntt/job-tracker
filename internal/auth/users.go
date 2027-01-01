@@ -56,16 +56,21 @@ func (s *Service) CreateUser(ctx context.Context, email, password string) (uuid.
 // sessions and revokes that user's API tokens. Other users are untouched. An
 // email with no account is refused with ErrNoSuchUser, so a typo can't make one.
 func (s *Service) ResetUser(ctx context.Context, email, password string) (uuid.UUID, error) {
-	id, err := passwords.Reset(ctx, s.db, email, password, "reset user", func(ctx context.Context, tx *sql.Tx, id uuid.UUID) error {
-		if err := usersessions.EndAll(ctx, tx, id); err != nil {
-			return fmt.Errorf("end sessions: %w", err)
-		}
-		return apitokens.RevokeAll(ctx, tx, id)
-	})
+	id, err := passwords.Reset(ctx, s.db, email, password, "reset user", s.Recover)
 	if errors.Is(err, passwords.ErrNoUser) {
 		return uuid.Nil, ErrNoSuchUser
 	}
 	return id, err
+}
+
+// Recover is what getting an account back does, by the operator's command or an
+// emailed link, inside tx: someone else may have had it, so its sessions end and
+// its API tokens are revoked.
+func (s *Service) Recover(ctx context.Context, tx *sql.Tx, userID uuid.UUID) error {
+	if err := s.EndSessions(ctx, tx, userID); err != nil {
+		return fmt.Errorf("end sessions: %w", err)
+	}
+	return apitokens.RevokeAll(ctx, tx, userID)
 }
 
 // ChangePassword is a signed-in user changing their own password. It needs the

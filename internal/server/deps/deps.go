@@ -3,6 +3,8 @@ package deps
 
 import (
 	"database/sql"
+	"github.com/drkgrntt/appkit/account"
+	"github.com/drkgrntt/appkit/mail"
 	"time"
 
 	"job-tracker/internal/auth"
@@ -23,9 +25,13 @@ type Deps struct {
 	// the check off, which the forms service refuses if it requires one.
 	TurnstileSiteKey string
 	Desk             *desk.Link // nil hides the Feedback link
+	// Tasks sends account email after the response has gone.
+	Tasks   *account.Tasks
+	Mail    mail.Sender // nil when email is off
+	BaseURL string      // for links in email
 }
 
 // New wires the standard dependencies with the real clock.
 func New(db *sql.DB, secureCookies bool, loc *time.Location) Deps {
-	return Deps{DB: db, Auth: auth.New(db), Now: time.Now, Location: loc, SecureCookies: secureCookies, Desk: desk.FromEnv()}
+	return Deps{DB: db, Tasks: account.NewTasks(), Mail: mail.FromEnv(), Auth: auth.New(db), Now: time.Now, Location: loc, SecureCookies: secureCookies, Desk: desk.FromEnv()}
 }

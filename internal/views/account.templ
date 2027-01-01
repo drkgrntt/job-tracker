@@ -1,10 +1,15 @@
 package views
 
+import "github.com/drkgrntt/appkit/account"
+
 // AccountData is the account page. Message is a success note; Error a refusal.
 type AccountData struct {
 	Email   string
 	Message string
 	Error   string
+	// MailOn shows the email change; the other two say how one went.
+	MailOn                   bool
+	EmailError, EmailMessage string
 	Shared  bool // the demo login: no password form
 }
 
@@ -29,6 +34,9 @@ templ Account(d AccountData) {
 					<div class="actions"><button type="submit">Change password</button></div>
 				</form>
 			</div>
+		}
+		if d.MailOn && !d.Shared {
+			@account.ChangeEmail(d.EmailError, d.EmailMessage)
 		}
 	}
 }
