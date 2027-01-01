@@ -25,4 +25,4 @@ claude mcp add --transport http jobs http://localhost:8092/mcp --header "Authori
 
 Any client that speaks remote MCP with a bearer header works. Cloud-hosted clients can't reach `localhost`.
 
-`make all` builds and tests. Tests start their own Postgres containers.
+`make all` builds and tests. Tests start their own Postgres containers. CI also runs `govulncheck ./...`.
